@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Карточки</title>
+<meta name="description" content="Карточки «вопрос — ответ» для подготовки к экзамену: интервальное повторение, зубрёжка и тест.">
+<meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Карточки">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#f4f3ef;--surface:#ffffff;--surface2:#ebe9e3;--text:#1c1b19;--muted:#6d6a63;--line:#e0ddd5;
+  --accent:#2563d9;--accent-ink:#ffffff;--accent-soft:#e3ebfb;
+  --good:#23864f;--good-soft:#e1f2e8;--bad:#c8392f;--bad-soft:#f9e3e1;--warn:#a96d12;--warn-soft:#f8eedb;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05);--fs:19px;color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211;--surface:#1d1d1b;--surface2:#2a2a27;--text:#ecebe6;--muted:#9c998f;--line:#34332f;
+    --accent:#6b9bf2;--accent-ink:#0d1526;--accent-soft:#1d2a44;
+    --good:#4cb57c;--good-soft:#16301f;--bad:#e4675d;--bad-soft:#3a1c19;--warn:#d9a441;--warn-soft:#352a14;
+    --shadow:none;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121211;--surface:#1d1d1b;--surface2:#2a2a27;--text:#ecebe6;--muted:#9c998f;--line:#34332f;
+  --accent:#6b9bf2;--accent-ink:#0d1526;--accent-soft:#1d2a44;
+  --good:#4cb57c;--good-soft:#16301f;--bad:#e4675d;--bad-soft:#3a1c19;--warn:#d9a441;--warn-soft:#352a14;
+  --shadow:none;color-scheme:dark;
+}
+:root[data-font="s"]{--fs:16px}
+:root[data-font="l"]{--fs:23px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+#app{max-width:640px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 16px)}
+button{font:inherit;color:inherit}
+svg{display:block}
+h2{font-size:20px;margin:12px 0 6px}
+p{margin:6px 0}
+.top{display:flex;align-items:center;gap:6px;min-height:52px;margin-bottom:10px}
+.top h1{flex:1;min-width:0;font-size:19px;font-weight:700;margin:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-btn,.sp{width:44px;height:44px;flex:none}
+.icon-btn{display:grid;place-items:center;border:0;background:transparent;color:var(--accent);border-radius:12px;cursor:pointer;padding:0}
+.icon-btn:active{background:var(--surface2)}
+.icon-btn svg{width:24px;height:24px}
+.text-btn{border:0;background:transparent;color:var(--accent);font-weight:600;padding:10px 6px;cursor:pointer;flex:none;min-width:44px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;padding:12px 16px;margin-top:10px;
+  border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:14px;font-weight:600;cursor:pointer;text-align:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:active:not(:disabled){transform:scale(.985)}
+.btn svg{width:20px;height:20px;flex:none}
+.btn.mode{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left}
+.btn.mode small{font-weight:400;font-size:14px;color:var(--muted)}
+.btn.mode.primary small{color:inherit;opacity:.85}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2 .btn{margin-top:0}
+.section-title{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:26px 4px 0;font-weight:600}
+.list{display:flex;flex-direction:column;gap:10px}
+.deck-row{display:flex;align-items:center;gap:12px;width:100%;padding:16px;background:var(--surface);border:1px solid var(--line);
+  border-radius:16px;text-align:left;cursor:pointer;box-shadow:var(--shadow)}
+.deck-main{flex:1;min-width:0}
+.deck-name{font-weight:650;font-size:17px;overflow-wrap:anywhere}
+.deck-sub{color:var(--muted);font-size:14px;margin-top:2px}
+.pill{min-width:32px;height:28px;padding:0 10px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.pill.ok{background:var(--good-soft);color:var(--good)}
+.pill svg{width:16px;height:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:12px;color:var(--muted);line-height:1.25}
+@media (max-width:359px){.stats{grid-template-columns:repeat(2,1fr)}}
+.bar{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;background:var(--good);border-radius:4px;transition:width .3s}
+.bar.thin{height:4px;margin:0 0 14px}
+.bar.thin i{background:var(--accent)}
+.bar-label{font-size:13px;color:var(--muted);margin-top:6px}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--muted);font-size:15px;margin-top:12px}
+.note.warn{background:var(--warn-soft);border-color:transparent;color:var(--text)}
+.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px 20px 24px;min-height:220px;box-shadow:var(--shadow)}
+.card.tap{cursor:pointer}
+.card-label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;font-weight:600;padding-right:40px}
+.card-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs)}
+.card-q{font-weight:600}
+.card hr{border:0;border-top:1px dashed var(--line);margin:20px 0 16px}
+.card-hint{color:var(--muted);font-size:14px;margin-top:22px;text-align:center}
+.card-edit{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;background:transparent;color:var(--muted);border-radius:10px;display:grid;place-items:center;cursor:pointer}
+.card-edit svg{width:20px;height:20px}
+.dock{position:sticky;bottom:0;margin:0 -16px;padding:12px 16px calc(env(safe-area-inset-bottom) + 4px);background:linear-gradient(to bottom,transparent,var(--bg) 22%)}
+.dock .btn{margin-top:0}
+.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grade{border:0;border-radius:14px;padding:8px 4px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-weight:650;font-size:15px}
+.grade:active{transform:scale(.97)}
+.g-ivl{font-size:12px;font-weight:500;opacity:.85}
+.g0{background:var(--bad-soft);color:var(--bad)}
+.g1{background:var(--warn-soft);color:var(--warn)}
+.g2{background:var(--good-soft);color:var(--good)}
+.g3{background:var(--accent-soft);color:var(--accent)}
+.yn .no{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.yn .yes{background:var(--good-soft);color:var(--good);border-color:transparent}
+.counts{flex:1;display:flex;justify-content:center;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:600}
+.chip{padding:4px 10px;border-radius:12px;background:var(--surface2);white-space:nowrap}
+.chip.n{color:var(--accent)}.chip.l{color:var(--bad)}.chip.r{color:var(--good)}
+.opt{display:block;width:100%;text-align:left;padding:14px 16px;margin-top:10px;background:var(--surface);border:1.5px solid var(--line);
+  border-radius:14px;cursor:pointer;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;color:var(--text)}
+.opt.right{border-color:var(--good);background:var(--good-soft)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.opt.dim{opacity:.5}
+.empty{text-align:center;padding:36px 8px 8px}
+.empty-ico{width:64px;height:64px;margin:0 auto;border-radius:18px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.empty-ico svg{width:32px;height:32px}
+.empty-ico.ok{background:var(--good-soft);color:var(--good)}
+.big-num{font-size:44px;font-weight:750;font-variant-numeric:tabular-nums;margin:10px 0 0}
+.muted{color:var(--muted)}
+.hint{color:var(--muted);font-size:14px}
+label.f{display:block;font-size:14px;font-weight:600;margin:16px 2px 6px}
+input[type=text],input[type=search],input[type=number],textarea{font:inherit;font-size:16px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+textarea{min-height:110px;resize:vertical;line-height:1.4}
+textarea.tall{min-height:220px}
+.check{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+.seg{display:flex;background:var(--surface2);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;min-width:0;border:0;background:transparent;padding:9px 4px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.citem{display:block;width:100%;text-align:left;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;cursor:pointer;margin-top:8px;color:var(--text)}
+.citem .q{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.citem .a{color:var(--muted);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin-top:2px}
+.badges{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:8px;background:var(--surface2);color:var(--muted)}
+.badge.n{background:var(--accent-soft);color:var(--accent)}
+.badge.l{background:var(--warn-soft);color:var(--warn)}
+.badge.r{background:var(--good-soft);color:var(--good)}
+.badge.b{background:var(--bad-soft);color:var(--bad)}
+.preview{margin-top:14px}
+.pv{border-left:3px solid var(--accent);padding:4px 10px;margin-top:8px;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.pv b{display:block}
+pre.ex{background:var(--surface2);padding:12px;border-radius:12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 2px}
+.file-btn input{display:none}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translate(-50%,16px);opacity:0;background:var(--text);color:var(--bg);
+  padding:10px 16px;border-radius:12px;font-size:15px;transition:opacity .2s,transform .2s;pointer-events:none;max-width:calc(100% - 32px);z-index:10;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (hover:hover){.btn:hover:not(:disabled),.deck-row:hover,.citem:hover,.opt:hover{border-color:var(--muted)}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(function () {
+'use strict';
+
+/* ---------- хранилище ---------- */
+const KEY = 'flashcards.v1';
+const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
+const STEPS = [1, 10];               // шаги изучения новых карточек, минуты
+const GN = ['Снова', 'Трудно', 'Хорошо', 'Легко'];
+
+let storageOK = true;
+try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch (e) { storageOK = false; }
+
+function defaults() {
+  return { v: 1, decks: [], settings: { newPerDay: 20, font: 'm', theme: 'auto' }, daily: { date: '', newDone: {} } };
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function newCard(q, a) {
+  return { id: uid(), q: q, a: a, st: 'new', due: 0, ivl: 0, ease: 2.5, step: 0, reps: 0, lapses: 0, rl: false, last: '', miss: 0, created: Date.now() };
+}
+function fixData(d) {
+  const base = defaults();
+  const out = Object.assign(base, d || {});
+  out.settings = Object.assign(defaults().settings, (d && d.settings) || {});
+  out.daily = Object.assign(defaults().daily, (d && d.daily) || {});
+  out.decks = (Array.isArray(out.decks) ? out.decks : []).map(function (dk) {
+    return {
+      id: dk.id || uid(), name: String(dk.name || 'Колода'), created: dk.created || Date.now(),
+      cards: (Array.isArray(dk.cards) ? dk.cards : []).map(function (c) {
+        return Object.assign(newCard('', ''), c, { id: c.id || uid(), q: String(c.q || ''), a: String(c.a || '') });
+      })
+    };
+  });
+  return out;
+}
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return fixData(JSON.parse(raw)); } catch (e) { }
+  return defaults();
+}
+let S = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('Не удалось сохранить: ' + e.message); }
+}
+if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () { }); }
+
+/* ---------- утилиты ---------- */
+const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+const norm = function (s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+function plural(n, a, b, c) { n = Math.abs(n) % 100; const m = n % 10; if (n > 10 && n < 20) return c; if (m > 1 && m < 5) return b; if (m === 1) return a; return c; }
+function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function dayKey(t) { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function startOfDay(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function decimal(x) { return String(+x.toFixed(1)).replace('.', ','); }
+function fmtDays(n) { if (n < 30) return n + ' дн'; if (n < 365) return decimal(n / 30) + ' мес'; return decimal(n / 365) + ' г'; }
+function fmtDur(ms) { const m = Math.max(1, Math.round(ms / MIN)); return m < 60 ? m + ' мин' : Math.round(m / 60) + ' ч'; }
+function whenText(t) {
+  const now = Date.now(), diff = t - now;
+  if (diff < HOUR) return 'через ' + Math.max(1, Math.round(diff / MIN)) + ' мин';
+  const days = Math.round((startOfDay(t) - startOfDay(now)) / DAY);
+  if (days === 0) { const d = new Date(t); return 'сегодня в ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  if (days === 1) return 'завтра';
+  return 'через ' + days + ' ' + plural(days, 'день', 'дня', 'дней');
+}
+let toastTimer = 0;
+function toast(msg) {
+  const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+}
+const P = {
+  back: '<path d="M15 18l-6-6 6-6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  cards: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-2"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>'
+};
+function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[n] + '</svg>'; }
+
+/* ---------- интервальное повторение (вариант SM-2) ---------- */
+function dueInDays(ivl, now) { return startOfDay(now) + ivl * DAY; }
+function graduate(r, ivl, now) { r.st = 'review'; r.rl = false; r.step = 0; r.ivl = ivl; r.due = dueInDays(ivl, now); }
+function schedule(c, g, now) {
+  const r = Object.assign({}, c);
+  if (c.st !== 'review') {
+    const step = c.st === 'new' ? 0 : c.step;
+    if (g === 0) { r.st = 'learn'; r.step = 0; r.due = now + STEPS[0] * MIN; }
+    else if (g === 1) { r.st = 'learn'; r.step = step; r.due = now + (step === 0 ? Math.round((STEPS[0] + STEPS[1]) / 2) : STEPS[Math.min(step, STEPS.length - 1)]) * MIN; }
+    else if (g === 2) {
+      const ns = step + 1;
+      if (ns >= STEPS.length) graduate(r, c.rl ? Math.max(1, c.ivl) : 1, now);
+      else { r.st = 'learn'; r.step = ns; r.due = now + STEPS[ns] * MIN; }
+    } else graduate(r, c.rl ? Math.max(1, c.ivl) + 1 : 4, now);
+  } else {
+    const late = Math.max(0, Math.floor((now - c.due) / DAY));
+    if (g === 0) {
+      r.lapses = c.lapses + 1; r.ease = Math.max(1.3, c.ease - 0.2); r.ivl = Math.max(1, Math.round(c.ivl * 0.5));
+      r.st = 'learn'; r.rl = true; r.step = STEPS.length - 1; r.due = now + STEPS[STEPS.length - 1] * MIN;
+    } else {
+      if (g === 1) { r.ease = Math.max(1.3, c.ease - 0.15); r.ivl = Math.max(c.ivl + 1, Math.round(c.ivl * 1.2)); }
+      else if (g === 2) { r.ivl = Math.max(c.ivl + 1, Math.round((c.ivl + late / 2) * c.ease)); }
+      else { r.ease = c.ease + 0.15; r.ivl = Math.max(c.ivl + 2, Math.round((c.ivl + late) * c.ease * 1.3)); }
+      r.ivl = Math.min(r.ivl, 3650); r.due = dueInDays(r.ivl, now);
+    }
+  }
+  r.reps = c.reps + 1; r.last = g === 0 ? 'bad' : 'ok'; if (g === 0) r.miss = (c.miss || 0) + 1;
+  return r;
+}
+function ivlLabel(r, now) { return r.st === 'review' ? fmtDays(r.ivl) : fmtDur(r.due - now); }
+function newDoneToday(d) {
+  if (S.daily.date !== dayKey(Date.now())) S.daily = { date: dayKey(Date.now()), newDone: {} };
+  return S.daily.newDone[d.id] || 0;
+}
+function deckStats(d) {
+  const now = Date.now(); let n = 0, learn = 0, rev = 0, studied = 0, bad = 0, nextDue = Infinity;
+  d.cards.forEach(function (c) {
+    if (c.st === 'new') n++;
+    else {
+      if (c.st === 'review') studied++;
+      if (c.due <= now + (c.st === 'learn' ? 20 * MIN : 0)) { if (c.st === 'learn') learn++; else rev++; }
+      else nextDue = Math.min(nextDue, c.due);
+    }
+    if (c.last === 'bad') bad++;
+  });
+  const newAvail = Math.min(n, Math.max(0, S.settings.newPerDay - newDoneToday(d)));
+  return { total: d.cards.length, newTotal: n, newAvail: newAvail, learn: learn, rev: rev, studied: studied, bad: bad, due: newAvail + learn + rev, nextDue: nextDue };
+}
+function srsNext(d, lastId) {
+  const now = Date.now();
+  const pick = function (arr) { return arr.find(function (c) { return c.id !== lastId; }) || arr[0]; };
+  const byDue = function (a, b) { return a.due - b.due; };
+  const first = d.cards.filter(function (c) { return c.st === 'learn' && c.due <= now; }).sort(byDue)
+    .concat(d.cards.filter(function (c) { return c.st === 'review' && c.due <= now; }).sort(byDue));
+  if (first.length) return pick(first);
+  if (newDoneToday(d) < S.settings.newPerDay) { const nw = d.cards.find(function (c) { return c.st === 'new'; }); if (nw) return nw; }
+  const ahead = d.cards.filter(function (c) { return c.st === 'learn' && c.due <= now + 20 * MIN; }).sort(byDue);
+  return ahead.length ? pick(ahead) : null;
+}
+
+/* ---------- импорт ---------- */
+function parseDSV(text, d) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"' && f === '') q = true;
+    else if (ch === d) { row.push(f); f = ''; }
+    else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else f += ch;
+  }
+  row.push(f); rows.push(row); return rows;
+}
+const Q_MARK = /^\s*(вопрос|question)(?![а-яёa-z])/i;   // \b не работает с кириллицей
+function detectFmt(t) {
+  if (/^\s*[\[{]/.test(t)) return 'json';
+  const lines = t.split('\n').filter(function (l) { return l.trim(); });
+  if (!lines.length) return 'blocks';
+  const share = function (ch) { return lines.filter(function (l) { return l.indexOf(ch) >= 0; }).length / lines.length; };
+  if (t.indexOf('\t') >= 0 && share('\t') >= 0.3) return 'tab';
+  if (share('|') >= 0.6) return 'bar';
+  if (/\n[ \t]*\n/.test(t) || /^\s*(-{3,}|={3,})\s*$/m.test(t) || lines.filter(function (l) { return Q_MARK.test(l); }).length >= 2) return 'blocks';
+  if (share(';') >= 0.6) return 'semi';
+  return 'blocks';
+}
+const FMT_NAMES = { auto: 'Авто', blocks: 'Блоки', tab: 'Excel', semi: 'CSV «;»', bar: 'Через «|»', json: 'JSON' };
+function parseCards(text, fmt) {
+  text = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  if (fmt === 'auto') fmt = detectFmt(text);
+  const out = []; let skipped = 0;
+  const add = function (q, a) { q = String(q == null ? '' : q).trim(); a = String(a == null ? '' : a).trim(); if (q && a) out.push({ q: q, a: a }); else if (q || a) skipped++; };
+  if (fmt === 'json') {
+    try {
+      let j = JSON.parse(text);
+      if (j && Array.isArray(j.decks)) j = [].concat.apply([], j.decks.map(function (d) { return d.cards || []; }));
+      if (Array.isArray(j)) j.forEach(function (x) {
+        if (Array.isArray(x)) add(x[0], x[1]);
+        else if (x) add(x.q != null ? x.q : (x.question != null ? x.question : x.front), x.a != null ? x.a : (x.answer != null ? x.answer : x.back));
+      });
+    } catch (e) { return { cards: [], skipped: 0, fmt: fmt, error: 'Не удалось прочитать JSON: ' + e.message }; }
+  } else if (fmt === 'tab' || fmt === 'semi') {
+    parseDSV(text, fmt === 'tab' ? '\t' : ';').forEach(function (r, i) {
+      if (r.every(function (x) { return !x.trim(); })) return;
+      if (i === 0 && /^(вопрос|вопросы|question|q|термин|front)$/i.test((r[0] || '').trim())) return;
+      add(r[0], r.slice(1).map(function (s) { return s.trim(); }).filter(Boolean).join('\n'));
+    });
+  } else if (fmt === 'bar') {
+    text.split('\n').forEach(function (l) {
+      if (!l.trim()) return; const i = l.indexOf('|');
+      if (i < 0) { skipped++; return; } add(l.slice(0, i), l.slice(i + 1));
+    });
+  } else {
+    let blocks;
+    if (/^\s*(-{3,}|={3,})\s*$/m.test(text)) blocks = text.split(/^\s*(?:-{3,}|={3,})\s*$/m);
+    else if (text.split('\n').filter(function (l) { return Q_MARK.test(l); }).length >= 2) blocks = text.split(/\n(?=\s*(?:вопрос|question)(?![а-яёa-z]))/i);
+    else blocks = text.split(/\n[ \t]*\n/);
+    blocks.forEach(function (b) {
+      const lines = b.replace(/^\s*\n/, '').replace(/\n\s*$/, '').split('\n');
+      if (!lines.join('').trim()) return;
+      const ai = lines.findIndex(function (l, i) { return i > 0 && /^\s*(ответ|answer)\s*[:.\-–—]/i.test(l); });
+      let q, a;
+      if (ai > 0) { q = lines.slice(0, ai).join('\n'); a = lines.slice(ai).join('\n').replace(/^\s*(ответ|answer)\s*[:.\-–—]\s*/i, ''); }
+      else { q = lines[0]; a = lines.slice(1).join('\n'); }
+      const qn = q.match(/^\s*(?:вопрос|question)\s*(?:№\s*)?(\d+)\s*[:.\-–—)]?\s*/i);
+      q = qn ? qn[1] + '. ' + q.slice(qn[0].length) : q.replace(/^\s*(?:вопрос|question)\s*[:.\-–—]\s*/i, '');
+      add(q, a);
+    });
+  }
+  return { cards: out, skipped: skipped, fmt: fmt };
+}
+function tsvField(s) { s = String(s); return /[\t\n"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function readFile(file, cb) {
+  const r = new FileReader();
+  r.onload = function () {
+    const t = String(r.result || '');
+    if (t.indexOf('�') >= 0) { const r2 = new FileReader(); r2.onload = function () { cb(String(r2.result || '')); }; r2.readAsText(file, 'windows-1251'); }
+    else cb(t);
+  };
+  r.onerror = function () { toast('Не удалось прочитать файл'); };
+  r.readAsText(file, 'utf-8');
+}
+async function saveFile(name, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare) {
+    try {
+      const file = new File([blob], name, { type: mime });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+}
+
+const SAMPLE = [
+  ['Как добавить свои вопросы?', 'Откройте колоду → «Импорт из текста или Excel» и вставьте текст.\n\nПодходят: две колонки, скопированные из Excel; строки «вопрос | ответ»; блоки, где первая строка — вопрос, следующие — ответ, а карточки разделены пустой строкой.'],
+  ['Что значат кнопки «Снова», «Трудно», «Хорошо», «Легко»?', 'Это ваша оценка ответа.\n«Снова» — не вспомнил: карточка вернётся через минуту.\nЧем выше оценка, тем позже карточка появится снова: через день, несколько дней, неделю и дальше.'],
+  ['Чем «Зубрёжка» отличается от «Учить»?', '«Учить» — интервальное повторение: каждый день понемногу, приложение само решает, что пора повторить.\n«Зубрёжка» — прогон всех карточек подряд, пока на каждую не ответите «Знаю». Удобно накануне экзамена.'],
+  ['Зачем нужен «Тест»?', 'Проверка с четырьмя вариантами ответа. Неправильные ответы потом можно сразу прогнать в зубрёжке.'],
+  ['Где хранятся мои карточки?', 'Только на этом устройстве. Чтобы не потерять их, время от времени сохраняйте резервную копию: Настройки → «Сохранить копию всех колод».'],
+  ['Как исправить опечатку в карточке?', 'Во время занятия нажмите карандаш в углу карточки или откройте «Список карточек» и выберите нужную.']
+];
+
+/* ---------- навигация ---------- */
+const $app = document.getElementById('app');
+let view = { name: 'home' };
+function go(v) { if (v.name !== 'home') v.back = view; view = v; render(); window.scrollTo(0, 0); }
+function goBack() { view = view.back || { name: 'home' }; render(); }
+function deckById(id) { return S.decks.find(function (d) { return d.id === id; }); }
+function cardById(d, id) { return d ? d.cards.find(function (c) { return c.id === id; }) : null; }
+function header(title, right, closeIcon) {
+  const left = view.back ? '<button class="icon-btn" data-act="back" aria-label="' + (closeIcon ? 'Закрыть' : 'Назад') + '">' + ic(closeIcon ? 'close' : 'back') + '</button>' : '<span class="sp"></span>';
+  return '<header class="top">' + left + '<h1>' + esc(title) + '</h1>' + (right || '<span class="sp"></span>') + '</header>';
+}
+function applyPrefs() {
+  const r = document.documentElement;
+  if (S.settings.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.settings.theme);
+  r.setAttribute('data-font', S.settings.font);
+}
+function render() {
+  applyPrefs();
+  const fn = V[view.name] || V.home;
+  $app.innerHTML = fn(view);
+  if (view.focus) { const el = document.getElementById(view.focus); view.focus = null; if (el) el.focus(); }
+}
+
+/* ---------- экраны ---------- */
+const V = {};
+
+V.home = function () {
+  let h = header('Карточки', '<button class="icon-btn" data-act="settings" aria-label="Настройки">' + ic('gear') + '</button>');
+  if (!storageOK) h += '<div class="note warn">Браузер не даёт сохранять данные — после закрытия страницы карточки пропадут. Откройте приложение в Safari по прямой ссылке.</div>';
+  if (!S.decks.length) {
+    return h + '<div class="empty"><div class="empty-ico">' + ic('cards') + '</div><h2>Пока нет колод</h2>' +
+      '<p class="muted">Создайте колоду и добавьте вопросы к экзамену — вручную или вставкой из Word и Excel.</p></div>' +
+      '<button class="btn primary" data-act="newDeck">' + ic('plus') + 'Создать колоду</button>' +
+      '<button class="btn" data-act="sample">Открыть пример с подсказками</button>';
+  }
+  h += '<div class="list">' + S.decks.map(function (d) {
+    const s = deckStats(d); const pct = s.total ? Math.round(s.studied / s.total * 100) : 0;
+    return '<button class="deck-row" data-act="openDeck" data-id="' + d.id + '"><div class="deck-main"><div class="deck-name">' + esc(d.name) + '</div>' +
+      '<div class="deck-sub">' + s.total + ' ' + plural(s.total, 'карточка', 'карточки', 'карточек') + ' · изучено ' + pct + '%</div></div>' +
+      (s.due ? '<span class="pill" title="На сегодня">' + s.due + '</span>' : '<span class="pill ok" title="На сегодня всё">' + ic('check') + '</span>') + '</button>';
+  }).join('') + '</div>';
+  return h + '<button class="btn" data-act="newDeck">' + ic('plus') + 'Новая колода</button>';
+};
+
+V.deck = function (v) {
+  const d = deckById(v.id); if (!d) { view = { name: 'home' }; return V.home(); }
+  const s = deckStats(d); const pct = s.total ? Math.round(s.studied / s.total * 100) : 0;
+  let h = header(d.name);
+  if (!s.total) {
+    h += '<div class="empty"><div class="empty-ico">' + ic('cards') + '</div><h2>Колода пустая</h2><p class="muted">Добавьте вопросы по одному или вставьте сразу весь список.</p></div>' +
+      '<button class="btn primary" data-act="import">Импорт из текста или Excel</button>' +
+      '<button class="btn" data-act="addCard">' + ic('plus') + 'Добавить карточку</button>';
+  } else {
+    h += '<div class="stats">' +
+      '<div class="stat"><b>' + (s.learn + s.rev) + '</b><span>повторить</span></div>' +
+      '<div class="stat"><b>' + s.newAvail + '</b><span>новых сегодня</span></div>' +
+      '<div class="stat"><b>' + s.studied + '</b><span>изучено</span></div>' +
+      '<div class="stat"><b>' + s.total + '</b><span>всего</span></div></div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div><div class="bar-label">Изучено ' + pct + '% · ещё не начато ' + s.newTotal + '</div>';
+    h += '<button class="btn mode primary" data-act="srs"' + (s.due ? '' : ' disabled') + '>Учить<small>' +
+      (s.due ? s.due + ' ' + plural(s.due, 'карточка', 'карточки', 'карточек') + ' на сегодня · интервальное повторение' : 'На сегодня всё сделано' + (s.nextDue < Infinity ? ' · следующее повторение ' + whenText(s.nextDue) : '')) + '</small></button>';
+    if (!s.due && s.newTotal) h += '<button class="btn" data-act="moreNew">Взять ещё 10 новых на сегодня</button>';
+    h += '<button class="btn mode" data-act="cram" data-mode="all">Зубрёжка: все карточки<small>Гонять подряд, пока на каждую не ответите «Знаю»</small></button>';
+    h += '<button class="btn mode" data-act="cram" data-mode="bad"' + (s.bad ? '' : ' disabled') + '>Зубрёжка: только ошибки<small>' + (s.bad ? s.bad + ' ' + plural(s.bad, 'карточка', 'карточки', 'карточек') + ', где последний ответ был неверным' : 'Ошибок пока нет') + '</small></button>';
+    h += '<button class="btn mode" data-act="quiz"' + (s.total >= 2 ? '' : ' disabled') + '>Тест с вариантами ответа<small>Выбрать правильный ответ из четырёх</small></button>';
+    h += '<div class="section-title">Карточки</div>' +
+      '<button class="btn" data-act="list">Список карточек</button>' +
+      '<div class="row2" style="margin-top:10px"><button class="btn" data-act="addCard">' + ic('plus') + 'Добавить</button><button class="btn" data-act="import">Импорт</button></div>';
+  }
+  h += '<div class="section-title">Колода</div>' +
+    '<div class="row2" style="margin-top:10px"><button class="btn" data-act="renameDeck">Переименовать</button><button class="btn" data-act="exportDeck"' + (s.total ? '' : ' disabled') + '>Экспорт в файл</button></div>' +
+    '<button class="btn danger" data-act="deleteDeck">Удалить колоду</button>';
+  return h;
+};
+
+function cardHTML(c, shown) {
+  return '<div class="card' + (shown ? '' : ' tap') + '"' + (shown ? '' : ' data-act="show"') + '>' +
+    '<button class="card-edit" data-act="editCard" data-id="' + c.id + '" aria-label="Изменить карточку">' + ic('edit') + '</button>' +
+    '<div class="card-label">Вопрос</div><div class="card-text card-q">' + esc(c.q) + '</div>' +
+    (shown ? '<hr><div class="card-label">Ответ</div><div class="card-text card-a">' + esc(c.a) + '</div>'
+      : '<div class="card-hint">Вспомните ответ, затем нажмите на карточку</div>') + '</div>';
+}
+
+V.srs = function (v) {
+  const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
+  let c = v.cardId ? cardById(d, v.cardId) : null;
+  if (!c) { c = srsNext(d, v.lastId); v.cardId = c ? c.id : null; v.shown = false; }
+  const s = deckStats(d);
+  let h = '<header class="top"><button class="icon-btn" data-act="back" aria-label="Закрыть">' + ic('close') + '</button>' +
+    '<div class="counts"><span class="chip n">Новые ' + s.newAvail + '</span><span class="chip l">Учу ' + s.learn + '</span><span class="chip r">Повтор ' + s.rev + '</span></div>' +
+    (v.undo ? '<button class="icon-btn" data-act="undo" aria-label="Отменить последний ответ">' + ic('undo') + '</button>' : '<span class="sp"></span>') + '</header>';
+  if (!c) {
+    h += '<div class="empty"><div class="empty-ico ok">' + ic('check') + '</div><h2>На сегодня всё</h2>' +
+      '<p class="muted">Ответов за занятие: ' + (v.count || 0) + '.' + (s.nextDue < Infinity ? '<br>Следующее повторение ' + whenText(s.nextDue) + '.' : '') + '</p>' +
+      (s.newTotal ? '<p class="muted">Ещё не начато: ' + s.newTotal + ' ' + plural(s.newTotal, 'карточка', 'карточки', 'карточек') + '.</p>' : '') + '</div>' +
+      (s.newTotal ? '<button class="btn primary" data-act="moreNew">Взять ещё 10 новых</button>' : '') +
+      '<button class="btn" data-act="cram" data-mode="all">Зубрёжка: все карточки</button>' +
+      '<button class="btn" data-act="back">К колоде</button>';
+    return h;
+  }
+  h += cardHTML(c, v.shown) + '<div class="dock">';
+  if (!v.shown) h += '<button class="btn primary" data-act="show">Показать ответ</button>';
+  else {
+    const now = Date.now();
+    h += '<div class="grades">' + [0, 1, 2, 3].map(function (g) {
+      return '<button class="grade g' + g + '" data-act="grade" data-g="' + g + '"><span>' + GN[g] + '</span><span class="g-ivl">' + ivlLabel(schedule(c, g, now), now) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  return h + '</div>';
+};
+
+V.cram = function (v) {
+  const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
+  while (v.queue.length && !cardById(d, v.queue[0])) v.queue.shift();
+  const pct = v.total ? Math.round(v.known / v.total * 100) : 100;
+  let h = header('Зубрёжка · ' + v.known + ' из ' + v.total, null, true) + '<div class="bar thin"><i style="width:' + pct + '%"></i></div>';
+  if (!v.queue.length) {
+    const missed = Object.keys(v.missed);
+    h += '<div class="empty"><div class="empty-ico ok">' + ic('check') + '</div><h2>Круг пройден</h2>' +
+      '<p class="muted">Карточек: ' + v.total + '. С первого раза: ' + (v.total - missed.length) + ', с ошибками: ' + missed.length + '.</p></div>' +
+      (missed.length ? '<button class="btn primary" data-act="cramIds">Ещё раз только ошибки (' + missed.length + ')</button>' : '') +
+      '<button class="btn' + (missed.length ? '' : ' primary') + '" data-act="cram" data-mode="' + v.mode + '">Пройти ещё раз</button>' +
+      '<button class="btn" data-act="toDeck">К колоде</button>';
+    return h;
+  }
+  const c = cardById(d, v.queue[0]);
+  h += cardHTML(c, v.shown) + '<div class="dock">';
+  h += v.shown ? '<div class="row2 yn"><button class="btn no" data-act="cramAns" data-ok="0">Не знаю</button><button class="btn yes" data-act="cramAns" data-ok="1">Знаю</button></div>'
+    : '<button class="btn primary" data-act="show">Показать ответ</button>';
+  return h + '</div>';
+};
+
+V.quiz = function (v) {
+  const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
+  while (v.i < v.queue.length && !cardById(d, v.queue[v.i])) { v.i++; v.opts = null; }
+  if (v.finished || v.i >= v.queue.length) {
+    const answered = v.right + v.wrong.length; const pct = answered ? Math.round(v.right / answered * 100) : 0;
+    return header('Результат теста', null, true) +
+      '<div class="empty"><div class="big-num">' + pct + '%</div><p class="muted">Правильно ' + v.right + ' из ' + answered + '</p></div>' +
+      (v.wrong.length ? '<button class="btn primary" data-act="cramWrong">Зубрёжка по ошибкам (' + v.wrong.length + ')</button>' : '') +
+      '<button class="btn' + (v.wrong.length ? '' : ' primary') + '" data-act="quiz">Пройти тест заново</button>' +
+      '<button class="btn" data-act="toDeck">К колоде</button>';
+  }
+  const c = cardById(d, v.queue[v.i]);
+  if (!v.opts) {
+    const seen = {}; seen[norm(c.a)] = 1; const others = [];
+    shuffle(d.cards).forEach(function (x) { if (others.length < 3 && x.id !== c.id && !seen[norm(x.a)]) { seen[norm(x.a)] = 1; others.push(x.id); } });
+    v.opts = shuffle([c.id].concat(others)); v.picked = null;
+  }
+  let h = '<header class="top"><button class="icon-btn" data-act="back" aria-label="Закрыть">' + ic('close') + '</button><h1>Вопрос ' + (v.i + 1) + ' из ' + v.queue.length + '</h1>' +
+    '<button class="text-btn" data-act="quizEnd">Итог</button></header>' +
+    '<div class="bar thin"><i style="width:' + Math.round(v.i / v.queue.length * 100) + '%"></i></div>' +
+    '<div class="card" style="min-height:0"><button class="card-edit" data-act="editCard" data-id="' + c.id + '" aria-label="Изменить карточку">' + ic('edit') + '</button>' +
+    '<div class="card-label">Вопрос</div><div class="card-text card-q">' + esc(c.q) + '</div></div>';
+  h += v.opts.map(function (id) {
+    const o = cardById(d, id); if (!o) return '';
+    let cls = 'opt';
+    if (v.picked) { if (id === c.id) cls += ' right'; else if (id === v.picked) cls += ' wrong'; else cls += ' dim'; }
+    return '<button class="' + cls + '" data-act="pick" data-id="' + id + '">' + esc(o.a) + '</button>';
+  }).join('');
+  if (v.picked) h += '<div class="dock" style="margin-top:12px"><button class="btn primary" data-act="quizNext">' + (v.i + 1 < v.queue.length ? 'Дальше' : 'Показать итог') + '</button></div>';
+  return h;
+};
+
+function statusBadges(c) {
+  const now = Date.now(); let b;
+  if (c.st === 'new') b = '<span class="badge n">новая</span>';
+  else if (c.st === 'learn') b = '<span class="badge l">изучается</span>';
+  else b = '<span class="badge r">' + (c.due <= now ? 'повторить сегодня' : 'повтор ' + whenText(c.due)) + '</span>';
+  if (c.last === 'bad') b += '<span class="badge b">ошибка</span>';
+  return '<div class="badges">' + b + '</div>';
+}
+function listHTML(v) {
+  const d = deckById(v.deckId); const q = norm(v.q);
+  const items = d.cards.filter(function (c) { return !q || norm(c.q).indexOf(q) >= 0 || norm(c.a).indexOf(q) >= 0; });
+  if (!items.length) return '<p class="muted" style="text-align:center;margin-top:24px">' + (q ? 'Ничего не найдено' : 'Карточек нет') + '</p>';
+  return '<p class="hint" style="margin:10px 2px 0">' + items.length + ' ' + plural(items.length, 'карточка', 'карточки', 'карточек') + '</p>' + items.map(function (c) {
+    return '<button class="citem" data-act="editCard" data-id="' + c.id + '"><div class="q">' + esc(c.q) + '</div><div class="a">' + esc(c.a) + '</div>' + statusBadges(c) + '</button>';
+  }).join('');
+}
+V.list = function (v) {
+  const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
+  return header('Карточки', '<button class="icon-btn" data-act="addCard" aria-label="Добавить карточку">' + ic('plus') + '</button>') +
+    '<input type="search" id="search" data-input="search" placeholder="Поиск по вопросам и ответам" value="' + esc(v.q || '') + '">' +
+    '<div id="cardlist">' + listHTML(v) + '</div>';
+};
+
+V.edit = function (v) {
+  const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
+  const c = v.cardId ? cardById(d, v.cardId) : null;
+  if (v.cardId && !c) { view = v.back || { name: 'home' }; return V[view.name](view); }
+  let h = header(c ? 'Карточка' : 'Новая карточка') +
+    '<label class="f" for="f-q">Вопрос</label><textarea id="f-q">' + esc(c ? c.q : '') + '</textarea>' +
+    '<label class="f" for="f-a">Ответ</label><textarea id="f-a" class="tall">' + esc(c ? c.a : '') + '</textarea>';
+  if (c) {
+    h += statusBadges(c) +
+      '<button class="btn primary" data-act="saveCard">Сохранить</button>' +
+      '<div class="row2" style="margin-top:10px"><button class="btn" data-act="resetCard"' + (c.st === 'new' ? ' disabled' : '') + '>Сбросить прогресс</button><button class="btn danger" data-act="delCard">Удалить</button></div>';
+  } else {
+    h += '<button class="btn primary" data-act="saveCard" data-more="1">Сохранить и добавить ещё</button>' +
+      '<button class="btn" data-act="saveCard">Сохранить</button>';
+  }
+  return h;
+};
+
+function importPreview(v) {
+  if (!v.text || !v.text.trim()) return '<p class="hint">Здесь появится, сколько карточек найдено.</p>';
+  const r = parseCards(v.text, v.fmt);
+  if (r.error) return '<div class="note warn">' + esc(r.error) + '</div>';
+  let h = '<p><b>Найдено карточек: ' + r.cards.length + '</b>' + (v.fmt === 'auto' ? ' <span class="hint">(формат: ' + FMT_NAMES[r.fmt] + ')</span>' : '') + '</p>';
+  if (r.skipped) h += '<p class="hint">Пропущено ' + r.skipped + ' — нет вопроса или ответа.</p>';
+  h += r.cards.slice(0, 3).map(function (c) {
+    return '<div class="pv"><b>' + esc(c.q.length > 140 ? c.q.slice(0, 140) + '…' : c.q) + '</b>' + esc(c.a.length > 160 ? c.a.slice(0, 160) + '…' : c.a) + '</div>';
+  }).join('');
+  if (r.cards.length > 3) h += '<p class="hint">…и ещё ' + (r.cards.length - 3) + '</p>';
+  return h;
+}
+V['import'] = function (v) {
+  const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
+  const fmts = ['auto', 'blocks', 'tab', 'semi', 'bar'];
+  return header('Импорт в «' + d.name + '»') +
+    '<p class="hint">Вставьте текст или выберите файл (.txt, .csv). Формат определяется сам, при ошибке выберите его вручную.</p>' +
+    '<div class="seg" style="margin-top:12px">' + fmts.map(function (f) { return '<button data-act="fmt" data-f="' + f + '" class="' + (v.fmt === f ? 'on' : '') + '">' + FMT_NAMES[f] + '</button>'; }).join('') + '</div>' +
+    '<textarea id="imp-text" class="tall" style="margin-top:12px" data-input="imp" placeholder="Вставьте вопросы и ответы сюда">' + esc(v.text || '') + '</textarea>' +
+    '<label class="btn file-btn">Выбрать файл<input type="file" accept=".txt,.csv,.tsv,.json,text/plain,text/csv" data-change="impFile"></label>' +
+    '<label class="check"><input type="checkbox" id="imp-dedup"' + (v.dedup === false ? '' : ' checked') + ' data-change="dedup"> Пропускать вопросы, которые уже есть в колоде</label>' +
+    '<div class="preview" id="imp-preview">' + importPreview(v) + '</div>' +
+    '<button class="btn primary" data-act="doImport">Добавить в колоду</button>' +
+    '<details><summary>Примеры форматов</summary>' +
+    '<p class="hint" style="margin-top:8px"><b>Блоки</b> — первая строка вопрос, дальше ответ (можно в несколько строк), между карточками пустая строка:</p>' +
+    '<pre class="ex">Что такое закон Ома?\nСила тока прямо пропорциональна напряжению\nи обратно пропорциональна сопротивлению.\n\nЕдиница измерения мощности?\nВатт (Вт)</pre>' +
+    '<p class="hint" style="margin-top:10px">Если в ответах есть пустые строки — разделяйте карточки строкой <code>---</code> или начинайте каждую со слова «Вопрос», а ответ со слова «Ответ:»:</p>' +
+    '<pre class="ex">Вопрос 1. Что такое закон Ома?\nОтвет: I = U / R\n\nПояснение в два абзаца.\nВопрос 2. Единица мощности?\nОтвет: Ватт</pre>' +
+    '<p class="hint" style="margin-top:10px"><b>Excel</b> — выделите две колонки (вопрос, ответ), скопируйте и вставьте сюда. Или сохраните таблицу как CSV.</p>' +
+    '<p class="hint" style="margin-top:10px"><b>Через «|»</b> — по одной карточке в строке:</p>' +
+    '<pre class="ex">Столица Франции | Париж\n2 × 8 | 16</pre></details>';
+};
+
+V.settings = function () {
+  const st = S.settings;
+  const seg = function (act, cur, opts) { return '<div class="seg">' + opts.map(function (o) { return '<button data-act="' + act + '" data-v="' + o[0] + '" class="' + (cur === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
+  let total = 0; S.decks.forEach(function (d) { total += d.cards.length; });
+  return header('Настройки') +
+    '<label class="f" for="npd">Новых карточек в день (в каждой колоде)</label>' +
+    '<input type="number" id="npd" min="1" max="9999" inputmode="numeric" value="' + st.newPerDay + '" data-change="newPerDay">' +
+    '<p class="hint" style="margin:6px 2px 0">Если до экзамена мало дней — ставьте больше: например, все вопросы ÷ число дней.</p>' +
+    '<label class="f">Размер текста на карточках</label>' + seg('font', st.font, [['s', 'Мелкий'], ['m', 'Средний'], ['l', 'Крупный']]) +
+    '<label class="f">Оформление</label>' + seg('theme', st.theme, [['auto', 'Как в системе'], ['light', 'Светлое'], ['dark', 'Тёмное']]) +
+    '<div class="section-title">Резервная копия</div>' +
+    '<div class="note">Все карточки и прогресс хранятся только на этом устройстве (' + S.decks.length + ' ' + plural(S.decks.length, 'колода', 'колоды', 'колод') + ', ' + total + ' ' + plural(total, 'карточка', 'карточки', 'карточек') + '). Если удалить приложение с экрана «Домой» или очистить данные Safari, они пропадут — иногда сохраняйте копию в «Файлы».</div>' +
+    '<button class="btn" data-act="backup"' + (S.decks.length ? '' : ' disabled') + '>Сохранить копию всех колод</button>' +
+    '<label class="btn file-btn">Восстановить из копии<input type="file" accept=".json,application/json" data-change="restore"></label>';
+};
+
+/* ---------- действия ---------- */
+function startCram(d, ids, mode) {
+  const back = view.name === 'deck' ? view : findDeckView(d);
+  view = back; go({ name: 'cram', deckId: d.id, mode: mode, queue: shuffle(ids), total: ids.length, known: 0, missed: {}, shown: false });
+}
+function findDeckView(d) { let v = view; while (v) { if (v.name === 'deck' && v.id === d.id) return v; v = v.back; } return { name: 'deck', id: d.id, back: { name: 'home' } }; }
+function curDeck() { return deckById(view.deckId || view.id); }
+
+const A = {
+  back: goBack,
+  settings: function () { go({ name: 'settings' }); },
+  newDeck: function () {
+    const name = prompt('Название колоды (например, предмет экзамена):', '');
+    if (name == null) return; const n = name.trim(); if (!n) { toast('Название пустое'); return; }
+    const d = { id: uid(), name: n, created: Date.now(), cards: [] }; S.decks.push(d); save(); go({ name: 'deck', id: d.id });
+  },
+  sample: function () {
+    const d = { id: uid(), name: 'Пример: как пользоваться', created: Date.now(), cards: SAMPLE.map(function (x) { return newCard(x[0], x[1]); }) };
+    S.decks.push(d); save(); go({ name: 'deck', id: d.id });
+  },
+  openDeck: function (el) { go({ name: 'deck', id: el.dataset.id }); },
+  toDeck: function () { view = findDeckView(curDeck()); render(); },
+  srs: function () { const d = curDeck(); go({ name: 'srs', deckId: d.id, cardId: null, shown: false, count: 0 }); },
+  moreNew: function () {
+    const d = curDeck(); newDoneToday(d); S.daily.newDone[d.id] = (S.daily.newDone[d.id] || 0) - 10; save();
+    if (view.name === 'srs') { view.cardId = null; render(); } else A.srs();
+  },
+  show: function () { if (view.shown) return; view.shown = true; render(); },
+  grade: function (el) {
+    const v = view, d = deckById(v.deckId), c = cardById(d, v.cardId); if (!c || !v.shown) return;
+    const g = +el.dataset.g, prev = Object.assign({}, c), wasNew = c.st === 'new';
+    Object.assign(c, schedule(c, g, Date.now()));
+    if (wasNew) { newDoneToday(d); S.daily.newDone[d.id] = (S.daily.newDone[d.id] || 0) + 1; }
+    v.undo = { prev: prev, wasNew: wasNew }; v.lastId = c.id; v.cardId = null; v.shown = false; v.count = (v.count || 0) + 1;
+    save(); render(); window.scrollTo(0, 0);
+  },
+  undo: function () {
+    const v = view, d = deckById(v.deckId), u = v.undo; if (!u) return;
+    const c = cardById(d, u.prev.id); if (!c) return;
+    Object.keys(c).forEach(function (k) { delete c[k]; }); Object.assign(c, u.prev);
+    if (u.wasNew) { newDoneToday(d); S.daily.newDone[d.id] = Math.max(0, (S.daily.newDone[d.id] || 0) - 1); }
+    v.undo = null; v.cardId = c.id; v.shown = true; v.count = Math.max(0, (v.count || 1) - 1); save(); render();
+  },
+  cram: function (el) {
+    const d = curDeck(); const mode = el.dataset.mode || 'all';
+    const ids = d.cards.filter(function (c) { return mode === 'all' || c.last === 'bad'; }).map(function (c) { return c.id; });
+    if (!ids.length) { toast('Нет карточек для зубрёжки'); return; }
+    startCram(d, ids, mode);
+  },
+  cramIds: function () { const d = curDeck(); startCram(d, Object.keys(view.missed), 'bad'); },
+  cramWrong: function () { const d = curDeck(); startCram(d, view.wrong.slice(), 'bad'); },
+  cramAns: function (el) {
+    const v = view, d = deckById(v.deckId); const id = v.queue.shift(); const c = cardById(d, id);
+    if (c) {
+      if (el.dataset.ok === '1') { c.last = 'ok'; v.known++; }
+      else { c.last = 'bad'; c.miss = (c.miss || 0) + 1; v.missed[id] = 1; v.queue.splice(Math.min(v.queue.length, 2 + Math.floor(Math.random() * 3)), 0, id); }
+      save();
+    }
+    v.shown = false; render(); window.scrollTo(0, 0);
+  },
+  quiz: function () {
+    const d = curDeck(); const dv = findDeckView(d); view = dv;
+    go({ name: 'quiz', deckId: d.id, queue: shuffle(d.cards.map(function (c) { return c.id; })), i: 0, opts: null, picked: null, right: 0, wrong: [] });
+  },
+  pick: function (el) {
+    const v = view; if (v.picked) return; const d = deckById(v.deckId); const c = cardById(d, v.queue[v.i]);
+    v.picked = el.dataset.id;
+    if (v.picked === c.id) { v.right++; c.last = 'ok'; } else { v.wrong.push(c.id); c.last = 'bad'; c.miss = (c.miss || 0) + 1; }
+    save(); render();
+  },
+  quizNext: function () { view.i++; view.opts = null; view.picked = null; render(); window.scrollTo(0, 0); },
+  quizEnd: function () { if (view.picked) view.i++; view.finished = true; render(); },
+  list: function () { go({ name: 'list', deckId: curDeck().id, q: '' }); },
+  addCard: function () { go({ name: 'edit', deckId: curDeck().id, cardId: null, focus: 'f-q' }); },
+  editCard: function (el) { go({ name: 'edit', deckId: curDeck().id, cardId: el.dataset.id }); },
+  saveCard: function (el) {
+    const d = curDeck(); const q = document.getElementById('f-q').value.trim(), a = document.getElementById('f-a').value.trim();
+    if (!q || !a) { toast('Заполните и вопрос, и ответ'); return; }
+    if (view.cardId) { const c = cardById(d, view.cardId); c.q = q; c.a = a; save(); toast('Сохранено'); goBack(); return; }
+    d.cards.push(newCard(q, a)); save();
+    if (el.dataset.more) { document.getElementById('f-q').value = ''; document.getElementById('f-a').value = ''; document.getElementById('f-q').focus(); toast('Добавлено. Всего: ' + d.cards.length); }
+    else { toast('Добавлено'); goBack(); }
+  },
+  resetCard: function () {
+    const d = curDeck(), c = cardById(d, view.cardId); if (!c) return;
+    if (!confirm('Сбросить прогресс этой карточки? Она снова станет новой.')) return;
+    Object.assign(c, newCard(c.q, c.a), { id: c.id, created: c.created }); save(); render(); toast('Прогресс сброшен');
+  },
+  delCard: function () {
+    const d = curDeck(); if (!confirm('Удалить эту карточку?')) return;
+    d.cards = d.cards.filter(function (c) { return c.id !== view.cardId; }); save(); toast('Карточка удалена'); goBack();
+  },
+  'import': function () { go({ name: 'import', deckId: curDeck().id, fmt: 'auto', text: '', dedup: true }); },
+  fmt: function (el) { view.fmt = el.dataset.f; render(); },
+  doImport: function () {
+    const d = curDeck(); const r = parseCards(view.text, view.fmt);
+    if (r.error) { toast(r.error); return; }
+    if (!r.cards.length) { toast('Не найдено ни одной карточки'); return; }
+    const have = {}; d.cards.forEach(function (c) { have[norm(c.q)] = 1; });
+    let added = 0, dup = 0;
+    r.cards.forEach(function (x) { if (view.dedup !== false && have[norm(x.q)]) { dup++; return; } have[norm(x.q)] = 1; d.cards.push(newCard(x.q, x.a)); added++; });
+    save(); toast('Добавлено: ' + added + (dup ? ', повторов пропущено: ' + dup : '')); goBack();
+  },
+  renameDeck: function () {
+    const d = curDeck(); const n = prompt('Новое название колоды:', d.name); if (n == null || !n.trim()) return;
+    d.name = n.trim(); save(); render();
+  },
+  exportDeck: function () {
+    const d = curDeck(); const text = d.cards.map(function (c) { return tsvField(c.q) + '\t' + tsvField(c.a); }).join('\n');
+    saveFile(d.name.replace(/[\\/:*?"<>|]+/g, '_') + '.txt', '﻿' + text, 'text/plain');
+  },
+  deleteDeck: function () {
+    const d = curDeck(); if (!confirm('Удалить колоду «' + d.name + '» вместе со всеми карточками (' + d.cards.length + ')? Это нельзя отменить.')) return;
+    S.decks = S.decks.filter(function (x) { return x.id !== d.id; }); save(); view = { name: 'home' }; render(); toast('Колода удалена');
+  },
+  font: function (el) { S.settings.font = el.dataset.v; save(); render(); },
+  theme: function (el) { S.settings.theme = el.dataset.v; save(); render(); },
+  backup: function () {
+    const d = new Date(); const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    saveFile('карточки-копия-' + stamp + '.json', JSON.stringify(S), 'application/json');
+  }
+};
+
+const CH = {
+  newPerDay: function (el) { const n = Math.round(+el.value); if (!(n >= 1)) { el.value = S.settings.newPerDay; return; } S.settings.newPerDay = Math.min(9999, n); save(); toast('Сохранено'); },
+  dedup: function (el) { view.dedup = el.checked; },
+  impFile: function (el) {
+    const f = el.files && el.files[0]; if (!f) return;
+    readFile(f, function (t) {
+      view.text = t; if (/\.json$/i.test(f.name)) view.fmt = 'json';
+      else if (/\.tsv$/i.test(f.name)) view.fmt = 'tab';
+      else if (/\.csv$/i.test(f.name)) view.fmt = t.split('\n')[0].indexOf(';') >= 0 ? 'semi' : 'tab';
+      else view.fmt = 'auto';
+      render();
+    });
+  },
+  restore: function (el) {
+    const f = el.files && el.files[0]; if (!f) return;
+    readFile(f, function (t) {
+      let j; try { j = JSON.parse(t.replace(/^﻿/, '')); } catch (e) { toast('Файл повреждён или это не копия'); return; }
+      if (!j || !Array.isArray(j.decks)) { toast('Это не резервная копия приложения'); return; }
+      let n = 0; j.decks.forEach(function (d) { n += (d.cards || []).length; });
+      if (!confirm('Заменить текущие данные копией? В копии: ' + j.decks.length + ' ' + plural(j.decks.length, 'колода', 'колоды', 'колод') + ', ' + n + ' ' + plural(n, 'карточка', 'карточки', 'карточек') + '. Текущие колоды будут удалены.')) { el.value = ''; return; }
+      S = fixData(j); save(); view = { name: 'home' }; render(); toast('Копия восстановлена');
+    });
+  }
+};
+
+/* ---------- события ---------- */
+$app.addEventListener('click', function (e) {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const fn = A[el.dataset.act]; if (fn) { e.preventDefault(); fn(el); }
+});
+$app.addEventListener('input', function (e) {
+  const k = e.target.dataset.input;
+  if (k === 'search') { view.q = e.target.value; document.getElementById('cardlist').innerHTML = listHTML(view); }
+  else if (k === 'imp') { view.text = e.target.value; document.getElementById('imp-preview').innerHTML = importPreview(view); }
+});
+$app.addEventListener('change', function (e) { const fn = CH[e.target.dataset.change]; if (fn) fn(e.target); });
+document.addEventListener('keydown', function (e) {
+  if (e.target.closest && e.target.closest('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (view.name === 'srs' && view.cardId) {
+    if (!view.shown && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.show(); }
+    else if (view.shown && /^[1-4]$/.test(k)) A.grade({ dataset: { g: String(+k - 1) } });
+    else if (view.shown && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.grade({ dataset: { g: '2' } }); }
+  } else if (view.name === 'cram' && view.queue.length) {
+    if (!view.shown && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.show(); }
+    else if (view.shown && (k === '1' || k === 'ArrowLeft')) A.cramAns({ dataset: { ok: '0' } });
+    else if (view.shown && (k === '2' || k === 'ArrowRight' || k === ' ' || k === 'Enter')) { e.preventDefault(); A.cramAns({ dataset: { ok: '1' } }); }
+  } else if (view.name === 'quiz' && view.picked && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.quizNext(); }
+  else if (k === 'Escape' && view.back) goBack();
+});
+// при возврате в приложение на следующий день — обновить счётчики
+document.addEventListener('visibilitychange', function () { if (!document.hidden && ['home', 'deck'].indexOf(view.name) >= 0) render(); });
+
+render();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function () { });
+}
+})();
+</script>
+</body>
+</html>
