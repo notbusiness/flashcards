@@ -481,7 +481,7 @@ V.home = function () {
   }).join('') + '</div>';
   return h + '<button class="btn" data-act="newDeck">' + ic('plus') + 'Новая колода</button>' + DECK_FILE_BTN;
 };
-const DECK_FILE_BTN = '<label class="btn file-btn">Добавить колоду из файла<input type="file" accept=".json,.txt,.csv,.tsv,application/json,text/plain,text/csv" data-change="deckFile"></label>';
+const DECK_FILE_BTN = '<label class="btn file-btn">Добавить колоду из файла<input type="file" data-change="deckFile"></label>';
 
 V.deck = function (v) {
   const d = deckById(v.id); if (!d) { view = { name: 'home' }; return V.home(); }
@@ -688,7 +688,7 @@ V['import'] = function (v) {
     '<p class="hint">Вставьте текст или выберите файл (.txt, .csv). Формат определяется сам, при ошибке выберите его вручную.</p>' +
     '<div class="seg" style="margin-top:12px">' + fmts.map(function (f) { return '<button data-act="fmt" data-f="' + f + '" class="' + (v.fmt === f ? 'on' : '') + '">' + FMT_NAMES[f] + '</button>'; }).join('') + '</div>' +
     '<textarea id="imp-text" class="tall" style="margin-top:12px" data-input="imp" placeholder="Вставьте вопросы и ответы сюда">' + esc(v.text || '') + '</textarea>' +
-    '<label class="btn file-btn">Выбрать файл<input type="file" accept=".txt,.csv,.tsv,.json,text/plain,text/csv" data-change="impFile"></label>' +
+    '<label class="btn file-btn">Выбрать файл<input type="file" data-change="impFile"></label>' +
     '<label class="check"><input type="checkbox" id="imp-dedup"' + (v.dedup === false ? '' : ' checked') + ' data-change="dedup"> Пропускать вопросы, которые уже есть в колоде</label>' +
     '<div class="preview" id="imp-preview">' + importPreview(v) + '</div>' +
     '<button class="btn primary" data-act="doImport">Добавить в колоду</button>' +
@@ -715,7 +715,7 @@ V.settings = function () {
     '<div class="section-title">Резервная копия</div>' +
     '<div class="note">Все карточки и прогресс хранятся только на этом устройстве (' + S.decks.length + ' ' + plural(S.decks.length, 'колода', 'колоды', 'колод') + ', ' + total + ' ' + plural(total, 'карточка', 'карточки', 'карточек') + '). Если удалить приложение с экрана «Домой» или очистить данные Safari, они пропадут — иногда сохраняйте копию в «Файлы».</div>' +
     '<button class="btn" data-act="backup"' + (S.decks.length ? '' : ' disabled') + '>Сохранить копию всех колод</button>' +
-    '<label class="btn file-btn">Восстановить из копии<input type="file" accept=".json,application/json" data-change="restore"></label>';
+    '<label class="btn file-btn">Восстановить из копии<input type="file" data-change="restore"></label>';
 };
 
 /* ---------- действия ---------- */
