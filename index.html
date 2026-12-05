@@ -117,6 +117,15 @@ p{margin:6px 0}
 .opt.right{border-color:var(--good);background:var(--good-soft)}
 .opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
 .opt.dim{opacity:.5}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.opt b,.opts li b{color:var(--muted);margin-right:4px}
+.opts{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-direction:column;gap:8px}
+.opts li{padding:10px 12px;border-radius:12px;background:var(--surface2);font-size:calc(var(--fs) - 3px);line-height:1.4;overflow-wrap:anywhere;border:1.5px solid transparent;white-space:pre-line}
+.opts li.ok{background:var(--good-soft);border-color:var(--good)}
+.opts li.ok b{color:var(--good)}
+.opts li.dim{opacity:.45}
+.src{margin-top:16px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.need{font-size:14px;color:var(--accent);font-weight:600;margin:14px 2px 0}
 .empty{text-align:center;padding:36px 8px 8px}
 .empty-ico{width:64px;height:64px;margin:0 auto;border-radius:18px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
 .empty-ico svg{width:32px;height:32px}
@@ -238,6 +247,24 @@ const P = {
 };
 function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[n] + '</svg>'; }
 
+/* ---------- карточки с вариантами ответа ---------- */
+const LET = 'АБВГДЕЖЗИК';
+function hasOpts(c) { return Array.isArray(c.opts) && c.opts.length > 1 && Array.isArray(c.cor) && c.cor.length > 0; }
+function corText(c) { return c.cor.map(function (i) { return LET[i] + ') ' + c.opts[i]; }).join('\n'); }
+function optsHTML(c, reveal) {
+  return '<ol class="opts">' + c.opts.map(function (o, i) {
+    const cls = reveal ? (c.cor.indexOf(i) >= 0 ? 'ok' : 'dim') : '';
+    return '<li class="' + cls + '"><b>' + LET[i] + ')</b>' + esc(o) + '</li>';
+  }).join('') + '</ol>';
+}
+function srcHTML(c) { return c.src ? '<div class="src">Основание: ' + esc(c.src) + '</div>' : ''; }
+function toCard(x) {
+  const c = newCard(x.q, x.a);
+  if (Array.isArray(x.opts) && x.opts.length > 1) { c.opts = x.opts.map(String); c.cor = (x.cor || []).filter(function (i) { return i >= 0 && i < x.opts.length; }); }
+  if (x.src) c.src = String(x.src);
+  return c;
+}
+
 /* ---------- интервальное повторение (вариант SM-2) ---------- */
 function dueInDays(ivl, now) { return startOfDay(now) + ivl * DAY; }
 function graduate(r, ivl, now) { r.st = 'review'; r.rl = false; r.step = 0; r.ivl = ivl; r.due = dueInDays(ivl, now); }
@@ -328,14 +355,24 @@ function parseCards(text, fmt) {
   text = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   if (fmt === 'auto') fmt = detectFmt(text);
   const out = []; let skipped = 0;
-  const add = function (q, a) { q = String(q == null ? '' : q).trim(); a = String(a == null ? '' : a).trim(); if (q && a) out.push({ q: q, a: a }); else if (q || a) skipped++; };
+  const add = function (q, a, ex) {
+    q = String(q == null ? '' : q).trim(); a = String(a == null ? '' : a).trim();
+    if (q && a) out.push(Object.assign({ q: q, a: a }, ex || {})); else if (q || a) skipped++;
+  };
   if (fmt === 'json') {
     try {
       let j = JSON.parse(text);
       if (j && Array.isArray(j.decks)) j = [].concat.apply([], j.decks.map(function (d) { return d.cards || []; }));
+      if (j && Array.isArray(j.cards)) j = j.cards;
       if (Array.isArray(j)) j.forEach(function (x) {
-        if (Array.isArray(x)) add(x[0], x[1]);
-        else if (x) add(x.q != null ? x.q : (x.question != null ? x.question : x.front), x.a != null ? x.a : (x.answer != null ? x.answer : x.back));
+        if (Array.isArray(x)) { add(x[0], x[1]); return; }
+        if (!x) return;
+        const ex = {};
+        if (Array.isArray(x.opts) && x.opts.length > 1 && Array.isArray(x.cor) && x.cor.length) { ex.opts = x.opts.map(String); ex.cor = x.cor; }
+        if (x.src) ex.src = String(x.src);
+        let a = x.a != null ? x.a : (x.answer != null ? x.answer : x.back);
+        if (!a && ex.opts) a = corText(ex);
+        add(x.q != null ? x.q : (x.question != null ? x.question : x.front), a, ex);
       });
     } catch (e) { return { cards: [], skipped: 0, fmt: fmt, error: 'Не удалось прочитать JSON: ' + e.message }; }
   } else if (fmt === 'tab' || fmt === 'semi') {
@@ -433,7 +470,7 @@ V.home = function () {
   if (!S.decks.length) {
     return h + '<div class="empty"><div class="empty-ico">' + ic('cards') + '</div><h2>Пока нет колод</h2>' +
       '<p class="muted">Создайте колоду и добавьте вопросы к экзамену — вручную или вставкой из Word и Excel.</p></div>' +
-      '<button class="btn primary" data-act="newDeck">' + ic('plus') + 'Создать колоду</button>' +
+      '<button class="btn primary" data-act="newDeck">' + ic('plus') + 'Создать колоду</button>' + DECK_FILE_BTN +
       '<button class="btn" data-act="sample">Открыть пример с подсказками</button>';
   }
   h += '<div class="list">' + S.decks.map(function (d) {
@@ -442,8 +479,9 @@ V.home = function () {
       '<div class="deck-sub">' + s.total + ' ' + plural(s.total, 'карточка', 'карточки', 'карточек') + ' · изучено ' + pct + '%</div></div>' +
       (s.due ? '<span class="pill" title="На сегодня">' + s.due + '</span>' : '<span class="pill ok" title="На сегодня всё">' + ic('check') + '</span>') + '</button>';
   }).join('') + '</div>';
-  return h + '<button class="btn" data-act="newDeck">' + ic('plus') + 'Новая колода</button>';
+  return h + '<button class="btn" data-act="newDeck">' + ic('plus') + 'Новая колода</button>' + DECK_FILE_BTN;
 };
+const DECK_FILE_BTN = '<label class="btn file-btn">Добавить колоду из файла<input type="file" accept=".json,.txt,.csv,.tsv,application/json,text/plain,text/csv" data-change="deckFile"></label>';
 
 V.deck = function (v) {
   const d = deckById(v.id); if (!d) { view = { name: 'home' }; return V.home(); }
@@ -480,8 +518,9 @@ function cardHTML(c, shown) {
   return '<div class="card' + (shown ? '' : ' tap') + '"' + (shown ? '' : ' data-act="show"') + '>' +
     '<button class="card-edit" data-act="editCard" data-id="' + c.id + '" aria-label="Изменить карточку">' + ic('edit') + '</button>' +
     '<div class="card-label">Вопрос</div><div class="card-text card-q">' + esc(c.q) + '</div>' +
-    (shown ? '<hr><div class="card-label">Ответ</div><div class="card-text card-a">' + esc(c.a) + '</div>'
-      : '<div class="card-hint">Вспомните ответ, затем нажмите на карточку</div>') + '</div>';
+    (hasOpts(c) ? optsHTML(c, shown) : '') +
+    (shown ? (hasOpts(c) ? '' : '<hr><div class="card-label">Ответ</div><div class="card-text card-a">' + esc(c.a) + '</div>') + srcHTML(c)
+      : '<div class="card-hint">' + (hasOpts(c) ? 'Выберите ответ про себя, затем нажмите на карточку' : 'Вспомните ответ, затем нажмите на карточку') + '</div>') + '</div>';
 }
 
 V.srs = function (v) {
@@ -533,9 +572,27 @@ V.cram = function (v) {
   return h + '</div>';
 };
 
+// варианты для теста: свои (из документа) или ответы других карточек колоды
+function quizEntries(d, c) {
+  if (hasOpts(c)) return shuffle(c.opts.map(function (t, i) { return { t: t, ok: c.cor.indexOf(i) >= 0 }; }));
+  const seen = {}; seen[norm(c.a)] = 1; const out = [{ t: c.a, ok: true }];
+  shuffle(d.cards).forEach(function (x) {
+    const t = hasOpts(x) ? x.opts[x.cor[0]] : x.a;
+    if (out.length < 4 && x.id !== c.id && !seen[norm(t)]) { seen[norm(t)] = 1; out.push({ t: t, ok: false }); }
+  });
+  return shuffle(out);
+}
+function quizFinish() {
+  const v = view, d = deckById(v.deckId), c = cardById(d, v.queue[v.i]);
+  const need = v.ent.filter(function (e) { return e.ok; }).length;
+  const ok = v.sel.length === need && v.sel.every(function (i) { return v.ent[i].ok; });
+  v.done = true;
+  if (ok) { v.right++; c.last = 'ok'; } else { v.wrong.push(c.id); c.last = 'bad'; c.miss = (c.miss || 0) + 1; }
+  save(); render();
+}
 V.quiz = function (v) {
   const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
-  while (v.i < v.queue.length && !cardById(d, v.queue[v.i])) { v.i++; v.opts = null; }
+  while (v.i < v.queue.length && !cardById(d, v.queue[v.i])) { v.i++; v.ent = null; }
   if (v.finished || v.i >= v.queue.length) {
     const answered = v.right + v.wrong.length; const pct = answered ? Math.round(v.right / answered * 100) : 0;
     return header('Результат теста', null, true) +
@@ -545,23 +602,23 @@ V.quiz = function (v) {
       '<button class="btn" data-act="toDeck">К колоде</button>';
   }
   const c = cardById(d, v.queue[v.i]);
-  if (!v.opts) {
-    const seen = {}; seen[norm(c.a)] = 1; const others = [];
-    shuffle(d.cards).forEach(function (x) { if (others.length < 3 && x.id !== c.id && !seen[norm(x.a)]) { seen[norm(x.a)] = 1; others.push(x.id); } });
-    v.opts = shuffle([c.id].concat(others)); v.picked = null;
-  }
+  if (!v.ent) { v.ent = quizEntries(d, c); v.sel = []; v.done = false; }
+  const need = v.ent.filter(function (e) { return e.ok; }).length;
   let h = '<header class="top"><button class="icon-btn" data-act="back" aria-label="Закрыть">' + ic('close') + '</button><h1>Вопрос ' + (v.i + 1) + ' из ' + v.queue.length + '</h1>' +
     '<button class="text-btn" data-act="quizEnd">Итог</button></header>' +
     '<div class="bar thin"><i style="width:' + Math.round(v.i / v.queue.length * 100) + '%"></i></div>' +
     '<div class="card" style="min-height:0"><button class="card-edit" data-act="editCard" data-id="' + c.id + '" aria-label="Изменить карточку">' + ic('edit') + '</button>' +
     '<div class="card-label">Вопрос</div><div class="card-text card-q">' + esc(c.q) + '</div></div>';
-  h += v.opts.map(function (id) {
-    const o = cardById(d, id); if (!o) return '';
+  if (need > 1) h += '<p class="need">Выберите ' + need + ' ' + plural(need, 'вариант', 'варианта', 'вариантов') + '</p>';
+  h += v.ent.map(function (e, i) {
     let cls = 'opt';
-    if (v.picked) { if (id === c.id) cls += ' right'; else if (id === v.picked) cls += ' wrong'; else cls += ' dim'; }
-    return '<button class="' + cls + '" data-act="pick" data-id="' + id + '">' + esc(o.a) + '</button>';
+    if (v.done) cls += e.ok ? ' right' : (v.sel.indexOf(i) >= 0 ? ' wrong' : ' dim');
+    else if (v.sel.indexOf(i) >= 0) cls += ' sel';
+    return '<button class="' + cls + '" data-act="pick" data-i="' + i + '"><b>' + LET[i] + ')</b>' + esc(e.t) + '</button>';
   }).join('');
-  if (v.picked) h += '<div class="dock" style="margin-top:12px"><button class="btn primary" data-act="quizNext">' + (v.i + 1 < v.queue.length ? 'Дальше' : 'Показать итог') + '</button></div>';
+  if (v.done) h += (c.src ? '<div class="src" style="margin:12px 2px 0">Основание: ' + esc(c.src) + '</div>' : '') +
+    '<div class="dock" style="margin-top:12px"><button class="btn primary" data-act="quizNext">' + (v.i + 1 < v.queue.length ? 'Дальше' : 'Показать итог') + '</button></div>';
+  else if (need > 1) h += '<div class="dock" style="margin-top:12px"><button class="btn primary" data-act="quizCheck"' + (v.sel.length ? '' : ' disabled') + '>Ответить</button></div>';
   return h;
 };
 
@@ -593,8 +650,14 @@ V.edit = function (v) {
   const c = v.cardId ? cardById(d, v.cardId) : null;
   if (v.cardId && !c) { view = v.back || { name: 'home' }; return V[view.name](view); }
   let h = header(c ? 'Карточка' : 'Новая карточка') +
-    '<label class="f" for="f-q">Вопрос</label><textarea id="f-q">' + esc(c ? c.q : '') + '</textarea>' +
-    '<label class="f" for="f-a">Ответ</label><textarea id="f-a" class="tall">' + esc(c ? c.a : '') + '</textarea>';
+    '<label class="f" for="f-q">Вопрос</label><textarea id="f-q">' + esc(c ? c.q : '') + '</textarea>';
+  if (c && hasOpts(c)) {
+    h += '<label class="f" for="f-o">Варианты ответа</label><p class="hint" style="margin:0 2px 6px">Один вариант — одна строка. Правильные отметьте звёздочкой * в начале строки.</p>' +
+      '<textarea id="f-o" class="tall">' + esc(c.opts.map(function (o, i) { return (c.cor.indexOf(i) >= 0 ? '* ' : '') + o; }).join('\n')) + '</textarea>';
+  } else {
+    h += '<label class="f" for="f-a">Ответ</label><textarea id="f-a" class="tall">' + esc(c ? c.a : '') + '</textarea>';
+  }
+  h += '<label class="f" for="f-s">Основание (необязательно)</label><input type="text" id="f-s" placeholder="Например: ст. 2 ФЗ № 116-ФЗ" value="' + esc(c && c.src || '') + '">';
   if (c) {
     h += statusBadges(c) +
       '<button class="btn primary" data-act="saveCard">Сохранить</button>' +
@@ -717,25 +780,42 @@ const A = {
   },
   quiz: function () {
     const d = curDeck(); const dv = findDeckView(d); view = dv;
-    go({ name: 'quiz', deckId: d.id, queue: shuffle(d.cards.map(function (c) { return c.id; })), i: 0, opts: null, picked: null, right: 0, wrong: [] });
+    go({ name: 'quiz', deckId: d.id, queue: shuffle(d.cards.map(function (c) { return c.id; })), i: 0, ent: null, right: 0, wrong: [] });
   },
   pick: function (el) {
-    const v = view; if (v.picked) return; const d = deckById(v.deckId); const c = cardById(d, v.queue[v.i]);
-    v.picked = el.dataset.id;
-    if (v.picked === c.id) { v.right++; c.last = 'ok'; } else { v.wrong.push(c.id); c.last = 'bad'; c.miss = (c.miss || 0) + 1; }
-    save(); render();
+    const v = view; if (v.done) return; const i = +el.dataset.i;
+    if (v.ent.filter(function (e) { return e.ok; }).length > 1) {
+      const k = v.sel.indexOf(i); if (k >= 0) v.sel.splice(k, 1); else v.sel.push(i); render(); return;
+    }
+    v.sel = [i]; quizFinish();
   },
-  quizNext: function () { view.i++; view.opts = null; view.picked = null; render(); window.scrollTo(0, 0); },
-  quizEnd: function () { if (view.picked) view.i++; view.finished = true; render(); },
+  quizCheck: function () { if (!view.done && view.sel.length) quizFinish(); },
+  quizNext: function () { view.i++; view.ent = null; render(); window.scrollTo(0, 0); },
+  quizEnd: function () { if (view.done) view.i++; view.finished = true; render(); },
   list: function () { go({ name: 'list', deckId: curDeck().id, q: '' }); },
   addCard: function () { go({ name: 'edit', deckId: curDeck().id, cardId: null, focus: 'f-q' }); },
   editCard: function (el) { go({ name: 'edit', deckId: curDeck().id, cardId: el.dataset.id }); },
   saveCard: function (el) {
-    const d = curDeck(); const q = document.getElementById('f-q').value.trim(), a = document.getElementById('f-a').value.trim();
+    const d = curDeck();
+    const val = function (id) { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+    const q = val('f-q'), src = val('f-s'); let a = val('f-a'), opts = null, cor = null;
+    if (document.getElementById('f-o')) {
+      opts = []; cor = [];
+      val('f-o').split('\n').forEach(function (l) {
+        l = l.trim(); if (!l) return;
+        if (l[0] === '*') { cor.push(opts.length); l = l.slice(1).trim(); }
+        opts.push(l.replace(/^[А-КA-H][).]\s*/, ''));
+      });
+      if (opts.length < 2 || !cor.length) { toast('Нужно минимум 2 варианта, правильные — со звёздочкой *'); return; }
+      a = corText({ opts: opts, cor: cor });
+    }
     if (!q || !a) { toast('Заполните и вопрос, и ответ'); return; }
-    if (view.cardId) { const c = cardById(d, view.cardId); c.q = q; c.a = a; save(); toast('Сохранено'); goBack(); return; }
-    d.cards.push(newCard(q, a)); save();
-    if (el.dataset.more) { document.getElementById('f-q').value = ''; document.getElementById('f-a').value = ''; document.getElementById('f-q').focus(); toast('Добавлено. Всего: ' + d.cards.length); }
+    if (view.cardId) {
+      const c = cardById(d, view.cardId); c.q = q; c.a = a; c.src = src; if (opts) { c.opts = opts; c.cor = cor; }
+      save(); toast('Сохранено'); goBack(); return;
+    }
+    d.cards.push(toCard({ q: q, a: a, src: src })); save();
+    if (el.dataset.more) { ['f-q', 'f-a', 'f-s'].forEach(function (id) { document.getElementById(id).value = ''; }); document.getElementById('f-q').focus(); toast('Добавлено. Всего: ' + d.cards.length); }
     else { toast('Добавлено'); goBack(); }
   },
   resetCard: function () {
@@ -755,7 +835,7 @@ const A = {
     if (!r.cards.length) { toast('Не найдено ни одной карточки'); return; }
     const have = {}; d.cards.forEach(function (c) { have[norm(c.q)] = 1; });
     let added = 0, dup = 0;
-    r.cards.forEach(function (x) { if (view.dedup !== false && have[norm(x.q)]) { dup++; return; } have[norm(x.q)] = 1; d.cards.push(newCard(x.q, x.a)); added++; });
+    r.cards.forEach(function (x) { if (view.dedup !== false && have[norm(x.q)]) { dup++; return; } have[norm(x.q)] = 1; d.cards.push(toCard(x)); added++; });
     save(); toast('Добавлено: ' + added + (dup ? ', повторов пропущено: ' + dup : '')); goBack();
   },
   renameDeck: function () {
@@ -763,8 +843,13 @@ const A = {
     d.name = n.trim(); save(); render();
   },
   exportDeck: function () {
-    const d = curDeck(); const text = d.cards.map(function (c) { return tsvField(c.q) + '\t' + tsvField(c.a); }).join('\n');
-    saveFile(d.name.replace(/[\\/:*?"<>|]+/g, '_') + '.txt', '﻿' + text, 'text/plain');
+    const d = curDeck(), fname = d.name.replace(/[\\/:*?"<>|]+/g, '_');
+    if (d.cards.some(function (c) { return hasOpts(c) || c.src; })) {
+      const cards = d.cards.map(function (c) { const o = { q: c.q, a: c.a }; if (hasOpts(c)) { o.opts = c.opts; o.cor = c.cor; } if (c.src) o.src = c.src; return o; });
+      saveFile(fname + '.json', JSON.stringify({ deck: d.name, cards: cards }), 'application/json'); return;
+    }
+    const text = d.cards.map(function (c) { return tsvField(c.q) + '\t' + tsvField(c.a); }).join('\n');
+    saveFile(fname + '.txt', '﻿' + text, 'text/plain');
   },
   deleteDeck: function () {
     const d = curDeck(); if (!confirm('Удалить колоду «' + d.name + '» вместе со всеми карточками (' + d.cards.length + ')? Это нельзя отменить.')) return;
@@ -779,6 +864,24 @@ const A = {
 };
 
 const CH = {
+  deckFile: function (el) {
+    const f = el.files && el.files[0]; if (!f) return;
+    readFile(f, function (t) {
+      el.value = '';
+      let name = f.name.replace(/\.[^.]+$/, ''), fmt = 'auto';
+      try {
+        const j = JSON.parse(t.replace(/^﻿/, ''));
+        if (j && Array.isArray(j.decks)) { toast('Это резервная копия — восстановите её в настройках'); return; }
+        if (j && j.deck) name = String(j.deck);
+        fmt = 'json';
+      } catch (e) { if (/\.json$/i.test(f.name)) { toast('Файл повреждён'); return; } }
+      const r = parseCards(t, fmt);
+      if (!r.cards.length) { toast('В файле не найдено карточек'); return; }
+      const d = { id: uid(), name: name, created: Date.now(), cards: r.cards.map(toCard) };
+      S.decks.push(d); save(); go({ name: 'deck', id: d.id });
+      toast('Колода добавлена: ' + d.cards.length + ' ' + plural(d.cards.length, 'карточка', 'карточки', 'карточек'));
+    });
+  },
   newPerDay: function (el) { const n = Math.round(+el.value); if (!(n >= 1)) { el.value = S.settings.newPerDay; return; } S.settings.newPerDay = Math.min(9999, n); save(); toast('Сохранено'); },
   dedup: function (el) { view.dedup = el.checked; },
   impFile: function (el) {
@@ -825,7 +928,7 @@ document.addEventListener('keydown', function (e) {
     if (!view.shown && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.show(); }
     else if (view.shown && (k === '1' || k === 'ArrowLeft')) A.cramAns({ dataset: { ok: '0' } });
     else if (view.shown && (k === '2' || k === 'ArrowRight' || k === ' ' || k === 'Enter')) { e.preventDefault(); A.cramAns({ dataset: { ok: '1' } }); }
-  } else if (view.name === 'quiz' && view.picked && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.quizNext(); }
+  } else if (view.name === 'quiz' && view.done && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.quizNext(); }
   else if (k === 'Escape' && view.back) goBack();
 });
 // при возврате в приложение на следующий день — обновить счётчики
