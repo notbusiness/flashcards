@@ -124,6 +124,13 @@ p{margin:6px 0}
 .opts li.ok{background:var(--good-soft);border-color:var(--good)}
 .opts li.ok b{color:var(--good)}
 .opts li.dim{opacity:.45}
+.opts li[data-act]{cursor:pointer}
+.opts li[data-act]:active{transform:scale(.99)}
+.opts li.sel{background:var(--accent-soft);border-color:var(--accent)}
+.opts li.bad{background:var(--bad-soft);border-color:var(--bad)}
+.opts li.bad b{color:var(--bad)}
+.verdict{margin-top:14px;font-weight:700;font-size:16px}
+.verdict.ok{color:var(--good)}.verdict.bad{color:var(--bad)}
 .src{margin-top:16px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .need{font-size:14px;color:var(--accent);font-weight:600;margin:14px 2px 0}
 .empty{text-align:center;padding:36px 8px 8px}
@@ -251,11 +258,16 @@ function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 const LET = 'АБВГДЕЖЗИК';
 function hasOpts(c) { return Array.isArray(c.opts) && c.opts.length > 1 && Array.isArray(c.cor) && c.cor.length > 0; }
 function corText(c) { return c.cor.map(function (i) { return LET[i] + ') ' + c.opts[i]; }).join('\n'); }
-function optsHTML(c, reveal) {
-  return '<ol class="opts">' + c.opts.map(function (o, i) {
-    const cls = reveal ? (c.cor.indexOf(i) >= 0 ? 'ok' : 'dim') : '';
-    return '<li class="' + cls + '"><b>' + LET[i] + ')</b>' + esc(o) + '</li>';
-  }).join('') + '</ol>';
+// reveal — показать правильные; live — варианты можно нажимать
+function optsHTML(c, reveal, sel, live) {
+  sel = sel || [];
+  const need = c.cor.length;
+  return (live && need > 1 ? '<p class="need">Выберите ' + need + ' ' + plural(need, 'вариант', 'варианта', 'вариантов') + '</p>' : '') +
+    '<ol class="opts">' + c.opts.map(function (o, i) {
+      const picked = sel.indexOf(i) >= 0, ok = c.cor.indexOf(i) >= 0;
+      const cls = reveal ? (ok ? 'ok' : (picked ? 'bad' : 'dim')) : (picked ? 'sel' : '');
+      return '<li class="' + cls + '"' + (live ? ' data-act="cardPick" data-i="' + i + '" role="button" tabindex="0"' : '') + '><b>' + LET[i] + ')</b>' + esc(o) + '</li>';
+    }).join('') + '</ol>';
 }
 function srcHTML(c) { return c.src ? '<div class="src">Основание: ' + esc(c.src) + '</div>' : ''; }
 function toCard(x) {
@@ -514,19 +526,26 @@ V.deck = function (v) {
   return h;
 };
 
-function cardHTML(c, shown) {
-  return '<div class="card' + (shown ? '' : ' tap') + '"' + (shown ? '' : ' data-act="show"') + '>' +
+// sel — варианты, которые выбрал пользователь (для карточек с вариантами ответа)
+function cardHTML(c, shown, sel) {
+  const opt = hasOpts(c); sel = sel || [];
+  let verdict = '';
+  if (opt && shown && sel.length) {
+    const ok = sel.length === c.cor.length && sel.every(function (i) { return c.cor.indexOf(i) >= 0; });
+    verdict = '<div class="verdict ' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'Верно' : 'Неверно') + '</div>';
+  }
+  return '<div class="card' + (shown || opt ? '' : ' tap') + '"' + (shown || opt ? '' : ' data-act="show"') + '>' +
     '<button class="card-edit" data-act="editCard" data-id="' + c.id + '" aria-label="Изменить карточку">' + ic('edit') + '</button>' +
     '<div class="card-label">Вопрос</div><div class="card-text card-q">' + esc(c.q) + '</div>' +
-    (hasOpts(c) ? optsHTML(c, shown) : '') +
-    (shown ? (hasOpts(c) ? '' : '<hr><div class="card-label">Ответ</div><div class="card-text card-a">' + esc(c.a) + '</div>') + srcHTML(c)
-      : '<div class="card-hint">' + (hasOpts(c) ? 'Выберите ответ про себя, затем нажмите на карточку' : 'Вспомните ответ, затем нажмите на карточку') + '</div>') + '</div>';
+    (opt ? optsHTML(c, shown, sel, !shown) : '') +
+    (shown ? (opt ? verdict : '<hr><div class="card-label">Ответ</div><div class="card-text card-a">' + esc(c.a) + '</div>') + srcHTML(c)
+      : (opt ? '' : '<div class="card-hint">Вспомните ответ, затем нажмите на карточку</div>')) + '</div>';
 }
 
 V.srs = function (v) {
   const d = deckById(v.deckId); if (!d) { view = { name: 'home' }; return V.home(); }
   let c = v.cardId ? cardById(d, v.cardId) : null;
-  if (!c) { c = srsNext(d, v.lastId); v.cardId = c ? c.id : null; v.shown = false; }
+  if (!c) { c = srsNext(d, v.lastId); v.cardId = c ? c.id : null; v.shown = false; v.sel = []; }
   const s = deckStats(d);
   let h = '<header class="top"><button class="icon-btn" data-act="back" aria-label="Закрыть">' + ic('close') + '</button>' +
     '<div class="counts"><span class="chip n">Новые ' + s.newAvail + '</span><span class="chip l">Учу ' + s.learn + '</span><span class="chip r">Повтор ' + s.rev + '</span></div>' +
@@ -540,7 +559,7 @@ V.srs = function (v) {
       '<button class="btn" data-act="back">К колоде</button>';
     return h;
   }
-  h += cardHTML(c, v.shown) + '<div class="dock">';
+  h += cardHTML(c, v.shown, v.sel) + '<div class="dock">';
   if (!v.shown) h += '<button class="btn primary" data-act="show">Показать ответ</button>';
   else {
     const now = Date.now();
@@ -566,7 +585,7 @@ V.cram = function (v) {
     return h;
   }
   const c = cardById(d, v.queue[0]);
-  h += cardHTML(c, v.shown) + '<div class="dock">';
+  h += cardHTML(c, v.shown, v.sel) + '<div class="dock">';
   h += v.shown ? '<div class="row2 yn"><button class="btn no" data-act="cramAns" data-ok="0">Не знаю</button><button class="btn yes" data-act="cramAns" data-ok="1">Знаю</button></div>'
     : '<button class="btn primary" data-act="show">Показать ответ</button>';
   return h + '</div>';
@@ -746,12 +765,21 @@ const A = {
     if (view.name === 'srs') { view.cardId = null; render(); } else A.srs();
   },
   show: function () { if (view.shown) return; view.shown = true; render(); },
+  // выбор варианта на карточке в «Учить» и «Зубрёжке»: ответ открывается, когда выбрано нужное число вариантов
+  cardPick: function (el) {
+    const v = view; if (v.shown) return;
+    const c = cardById(deckById(v.deckId), v.name === 'cram' ? v.queue[0] : v.cardId); if (!c || !hasOpts(c)) return;
+    v.sel = v.sel || []; const i = +el.dataset.i, k = v.sel.indexOf(i);
+    if (k >= 0) v.sel.splice(k, 1); else v.sel.push(i);
+    if (v.sel.length >= c.cor.length) v.shown = true;
+    render();
+  },
   grade: function (el) {
     const v = view, d = deckById(v.deckId), c = cardById(d, v.cardId); if (!c || !v.shown) return;
     const g = +el.dataset.g, prev = Object.assign({}, c), wasNew = c.st === 'new';
     Object.assign(c, schedule(c, g, Date.now()));
     if (wasNew) { newDoneToday(d); S.daily.newDone[d.id] = (S.daily.newDone[d.id] || 0) + 1; }
-    v.undo = { prev: prev, wasNew: wasNew }; v.lastId = c.id; v.cardId = null; v.shown = false; v.count = (v.count || 0) + 1;
+    v.undo = { prev: prev, wasNew: wasNew }; v.lastId = c.id; v.cardId = null; v.shown = false; v.sel = []; v.count = (v.count || 0) + 1;
     save(); render(); window.scrollTo(0, 0);
   },
   undo: function () {
@@ -759,7 +787,7 @@ const A = {
     const c = cardById(d, u.prev.id); if (!c) return;
     Object.keys(c).forEach(function (k) { delete c[k]; }); Object.assign(c, u.prev);
     if (u.wasNew) { newDoneToday(d); S.daily.newDone[d.id] = Math.max(0, (S.daily.newDone[d.id] || 0) - 1); }
-    v.undo = null; v.cardId = c.id; v.shown = true; v.count = Math.max(0, (v.count || 1) - 1); save(); render();
+    v.undo = null; v.cardId = c.id; v.shown = true; v.sel = []; v.count = Math.max(0, (v.count || 1) - 1); save(); render();
   },
   cram: function (el) {
     const d = curDeck(); const mode = el.dataset.mode || 'all';
@@ -776,7 +804,7 @@ const A = {
       else { c.last = 'bad'; c.miss = (c.miss || 0) + 1; v.missed[id] = 1; v.queue.splice(Math.min(v.queue.length, 2 + Math.floor(Math.random() * 3)), 0, id); }
       save();
     }
-    v.shown = false; render(); window.scrollTo(0, 0);
+    v.shown = false; v.sel = []; render(); window.scrollTo(0, 0);
   },
   quiz: function () {
     const d = curDeck(); const dv = findDeckView(d); view = dv;
