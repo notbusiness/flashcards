@@ -18,21 +18,21 @@
 :root{
   --bg:#f4f3ef;--surface:#ffffff;--surface2:#ebe9e3;--text:#1c1b19;--muted:#6d6a63;--line:#e0ddd5;
   --accent:#2563d9;--accent-ink:#ffffff;--accent-soft:#e3ebfb;
-  --good:#23864f;--good-soft:#e1f2e8;--bad:#c8392f;--bad-soft:#f9e3e1;--warn:#a96d12;--warn-soft:#f8eedb;
+  --good:#23864f;--good-soft:#dcf1e4;--bad:#c8392f;--bad-soft:#fbdad6;--warn:#a96d12;--warn-soft:#f8eedb;
   --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05);--fs:19px;color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#121211;--surface:#1d1d1b;--surface2:#2a2a27;--text:#ecebe6;--muted:#9c998f;--line:#34332f;
     --accent:#6b9bf2;--accent-ink:#0d1526;--accent-soft:#1d2a44;
-    --good:#4cb57c;--good-soft:#16301f;--bad:#e4675d;--bad-soft:#3a1c19;--warn:#d9a441;--warn-soft:#352a14;
+    --good:#4cb57c;--good-soft:#173d27;--bad:#ef6a5f;--bad-soft:#4f1f1b;--warn:#d9a441;--warn-soft:#352a14;
     --shadow:none;color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#121211;--surface:#1d1d1b;--surface2:#2a2a27;--text:#ecebe6;--muted:#9c998f;--line:#34332f;
   --accent:#6b9bf2;--accent-ink:#0d1526;--accent-soft:#1d2a44;
-  --good:#4cb57c;--good-soft:#16301f;--bad:#e4675d;--bad-soft:#3a1c19;--warn:#d9a441;--warn-soft:#352a14;
+  --good:#4cb57c;--good-soft:#173d27;--bad:#ef6a5f;--bad-soft:#4f1f1b;--warn:#d9a441;--warn-soft:#352a14;
   --shadow:none;color-scheme:dark;
 }
 :root[data-font="s"]{--fs:16px}
@@ -129,6 +129,12 @@ p{margin:6px 0}
 .opts li.sel{background:var(--accent-soft);border-color:var(--accent)}
 .opts li.bad{background:var(--bad-soft);border-color:var(--bad)}
 .opts li.bad b{color:var(--bad)}
+.opts li,.opt{position:relative}
+.opts li.ok,.opts li.bad,.opt.right,.opt.wrong{padding-right:40px}
+.opts li.ok::after,.opts li.bad::after,.opt.right::after,.opt.wrong::after{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-weight:800;font-size:19px}
+.opts li.ok::after,.opt.right::after{content:"✓";color:var(--good)}
+.opts li.bad::after,.opt.wrong::after{content:"✗";color:var(--bad)}
+.opt.wrong,.opts li.bad{border-width:2px}
 .verdict{margin-top:14px;font-weight:700;font-size:16px}
 .verdict.ok{color:var(--good)}.verdict.bad{color:var(--bad)}
 .src{margin-top:16px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
@@ -180,6 +186,8 @@ summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 2px}
 'use strict';
 
 /* ---------- хранилище ---------- */
+const APP_VERSION = 5;               // менять вместе с CACHE в sw.js
+let pendingReload = false;           // вышла новая версия — перезагрузить, когда пользователь не в занятии
 const KEY = 'flashcards.v1';
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 const STEPS = [1, 10];               // шаги изучения новых карточек, минуты
@@ -467,6 +475,7 @@ function applyPrefs() {
   r.setAttribute('data-font', S.settings.font);
 }
 function render() {
+  if (pendingReload && ['home', 'deck', 'settings'].indexOf(view.name) >= 0) { location.reload(); return; }
   applyPrefs();
   const fn = V[view.name] || V.home;
   $app.innerHTML = fn(view);
@@ -734,7 +743,8 @@ V.settings = function () {
     '<div class="section-title">Резервная копия</div>' +
     '<div class="note">Все карточки и прогресс хранятся только на этом устройстве (' + S.decks.length + ' ' + plural(S.decks.length, 'колода', 'колоды', 'колод') + ', ' + total + ' ' + plural(total, 'карточка', 'карточки', 'карточек') + '). Если удалить приложение с экрана «Домой» или очистить данные Safari, они пропадут — иногда сохраняйте копию в «Файлы».</div>' +
     '<button class="btn" data-act="backup"' + (S.decks.length ? '' : ' disabled') + '>Сохранить копию всех колод</button>' +
-    '<label class="btn file-btn">Восстановить из копии<input type="file" data-change="restore"></label>';
+    '<label class="btn file-btn">Восстановить из копии<input type="file" data-change="restore"></label>' +
+    '<p class="hint" style="text-align:center;margin-top:28px">Версия ' + APP_VERSION + '</p>';
 };
 
 /* ---------- действия ---------- */
@@ -964,8 +974,19 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 
 render();
 
+// Автообновление: при каждом возврате в приложение проверяем новую версию на сайте.
+// Новая версия перезагружает страницу сразу на главном экране / экране колоды, а посреди занятия — после выхода из него.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(function () { });
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || pendingReload) return;
+    pendingReload = true;
+    if (['home', 'deck', 'settings'].indexOf(view.name) >= 0) location.reload();
+    else toast('Загружена новая версия — применится после занятия');
+  });
+  navigator.serviceWorker.register('sw.js').then(function (reg) {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () { }); });
+  }).catch(function () { });
 }
 })();
 </script>
