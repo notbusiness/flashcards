@@ -210,7 +210,7 @@ summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 2px}
 'use strict';
 
 /* ---------- хранилище ---------- */
-const APP_VERSION = 8;               // менять вместе с CACHE в sw.js
+const APP_VERSION = 9;               // менять вместе с CACHE в sw.js
 let pendingReload = false;           // вышла новая версия — перезагрузить, когда пользователь не в занятии
 const KEY = 'flashcards.v1';
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
@@ -1196,6 +1196,21 @@ document.addEventListener('keydown', function (e) {
 // при возврате в приложение на следующий день — обновить счётчики
 document.addEventListener('visibilitychange', function () { if (!document.hidden && ['home', 'deck'].indexOf(view.name) >= 0) render(); });
 
+// исправленные ответы готовых колод: меняем только текст, который пользователь сам не правил
+(function () {
+  let n = 0;
+  (Array.isArray(window.READY_DECKS) ? window.READY_DECKS : []).forEach(function (r) {
+    const fix = r.cards.filter(function (c) { return Array.isArray(c.was); }); if (!fix.length) return;
+    S.decks.forEach(function (d) {
+      if (d.ready !== r.id && norm(d.name) !== norm(r.deck)) return;
+      d.cards.forEach(function (c) {
+        const f = fix.find(function (x) { return x.q === c.q && x.was.indexOf(c.a) >= 0; });
+        if (f) { c.a = f.a; if (f.src) c.src = f.src; n++; }
+      });
+    });
+  });
+  if (n) save();
+})();
 render();
 
 // Автообновление: при каждом возврате в приложение проверяем новую версию на сайте.
