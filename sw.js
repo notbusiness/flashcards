@@ -1,6 +1,6 @@
 // Офлайн-режим: сначала сеть (чтобы приходили обновления), без сети — копия из кэша.
-const CACHE = 'flashcards-v5';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const CACHE = 'flashcards-v7';
+const FILES = ['./', './index.html', './decks.js', './game.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

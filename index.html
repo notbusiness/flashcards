@@ -172,6 +172,23 @@ pre.ex{background:var(--surface2);padding:12px;border-radius:12px;font-size:13px
 details{margin-top:18px}
 summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 2px}
 .file-btn input{display:none}
+.g-hud{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.lives{display:flex;gap:4px;color:var(--warn)}
+.lives svg{width:22px;height:22px;fill:currentColor}
+.lives .off{color:var(--line)}
+.bonus{height:4px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-bottom:12px}
+.bonus i{display:block;height:100%;background:var(--warn);transform-origin:left;animation:drain 20s linear forwards}
+.bonus.stop i{animation-play-state:paused}
+@keyframes drain{to{transform:scaleX(0)}}
+.g-hit{animation:hit .35s}
+.g-win{animation:win .3s}
+@keyframes hit{25%{transform:translateX(-7px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+@keyframes win{50%{transform:scale(1.015)}}
+.steps{margin:14px 0 0;padding-left:26px}
+.steps li{margin:6px 0;overflow-wrap:anywhere}
+.stars{color:var(--warn);font-size:18px;letter-spacing:2px;flex:none;white-space:nowrap}
+.stars.big{font-size:40px;letter-spacing:6px}
+@media (prefers-reduced-motion:reduce){.g-hit,.g-win{animation:none}}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translate(-50%,16px);opacity:0;background:var(--text);color:var(--bg);
   padding:10px 16px;border-radius:12px;font-size:15px;transition:opacity .2s,transform .2s;pointer-events:none;max-width:calc(100% - 32px);z-index:10;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -181,12 +198,14 @@ summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 2px}
 <body>
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="decks.js"></script>
+<script src="game.js"></script>
 <script>
 (function () {
 'use strict';
 
 /* ---------- хранилище ---------- */
-const APP_VERSION = 5;               // менять вместе с CACHE в sw.js
+const APP_VERSION = 7;               // менять вместе с CACHE в sw.js
 let pendingReload = false;           // вышла новая версия — перезагрузить, когда пользователь не в занятии
 const KEY = 'flashcards.v1';
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
@@ -197,7 +216,7 @@ let storageOK = true;
 try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch (e) { storageOK = false; }
 
 function defaults() {
-  return { v: 1, decks: [], settings: { newPerDay: 20, font: 'm', theme: 'auto' }, daily: { date: '', newDone: {} } };
+  return { v: 1, decks: [], settings: { newPerDay: 20, font: 'm', theme: 'auto' }, daily: { date: '', newDone: {} }, game: {} };
 }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function newCard(q, a) {
@@ -210,7 +229,7 @@ function fixData(d) {
   out.daily = Object.assign(defaults().daily, (d && d.daily) || {});
   out.decks = (Array.isArray(out.decks) ? out.decks : []).map(function (dk) {
     return {
-      id: dk.id || uid(), name: String(dk.name || 'Колода'), created: dk.created || Date.now(),
+      id: dk.id || uid(), name: String(dk.name || 'Колода'), created: dk.created || Date.now(), ready: dk.ready || '',
       cards: (Array.isArray(dk.cards) ? dk.cards : []).map(function (c) {
         return Object.assign(newCard('', ''), c, { id: c.id || uid(), q: String(c.q || ''), a: String(c.a || '') });
       })
@@ -485,6 +504,19 @@ function render() {
 /* ---------- экраны ---------- */
 const V = {};
 
+// готовые колоды из decks.js, которых ещё нет в приложении
+function readyDecks() {
+  return (Array.isArray(window.READY_DECKS) ? window.READY_DECKS : []).filter(function (r) {
+    return !S.decks.some(function (d) { return d.ready === r.id || norm(d.name) === norm(r.deck); });
+  });
+}
+function readyHTML() {
+  const list = readyDecks(); if (!list.length) return '';
+  return '<div class="section-title">Готовые колоды</div>' + list.map(function (r) {
+    return '<button class="btn mode" data-act="addReady" data-id="' + esc(r.id) + '">' + esc(r.deck) + '<small>Добавить · ' + r.cards.length + ' ' + plural(r.cards.length, 'карточка', 'карточки', 'карточек') + '</small></button>';
+  }).join('');
+}
+
 V.home = function () {
   let h = header('Карточки', '<button class="icon-btn" data-act="settings" aria-label="Настройки">' + ic('gear') + '</button>');
   if (!storageOK) h += '<div class="note warn">Браузер не даёт сохранять данные — после закрытия страницы карточки пропадут. Откройте приложение в Safari по прямой ссылке.</div>';
@@ -492,7 +524,7 @@ V.home = function () {
     return h + '<div class="empty"><div class="empty-ico">' + ic('cards') + '</div><h2>Пока нет колод</h2>' +
       '<p class="muted">Создайте колоду и добавьте вопросы к экзамену — вручную или вставкой из Word и Excel.</p></div>' +
       '<button class="btn primary" data-act="newDeck">' + ic('plus') + 'Создать колоду</button>' + DECK_FILE_BTN +
-      '<button class="btn" data-act="sample">Открыть пример с подсказками</button>';
+      '<button class="btn" data-act="sample">Открыть пример с подсказками</button>' + readyHTML() + gameButton();
   }
   h += '<div class="list">' + S.decks.map(function (d) {
     const s = deckStats(d); const pct = s.total ? Math.round(s.studied / s.total * 100) : 0;
@@ -500,7 +532,7 @@ V.home = function () {
       '<div class="deck-sub">' + s.total + ' ' + plural(s.total, 'карточка', 'карточки', 'карточек') + ' · изучено ' + pct + '%</div></div>' +
       (s.due ? '<span class="pill" title="На сегодня">' + s.due + '</span>' : '<span class="pill ok" title="На сегодня всё">' + ic('check') + '</span>') + '</button>';
   }).join('') + '</div>';
-  return h + '<button class="btn" data-act="newDeck">' + ic('plus') + 'Новая колода</button>' + DECK_FILE_BTN;
+  return h + '<button class="btn" data-act="newDeck">' + ic('plus') + 'Новая колода</button>' + DECK_FILE_BTN + readyHTML() + gameButton();
 };
 const DECK_FILE_BTN = '<label class="btn file-btn">Добавить колоду из файла<input type="file" data-change="deckFile"></label>';
 
@@ -747,6 +779,80 @@ V.settings = function () {
     '<p class="hint" style="text-align:center;margin-top:28px">Версия ' + APP_VERSION + '</p>';
 };
 
+/* ---------- игра «Смена» ---------- */
+const LIVES = 3, ROUND = 10, FINAL = 20, BONUS_MS = 20000;
+const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>';
+function gameLevels() {
+  const g = Array.isArray(window.GAME) ? window.GAME : []; if (!g.length) return [];
+  return g.concat([{ id: 'final', name: 'Финал', sub: FINAL + ' заданий из всех тем', t: [].concat.apply([], g.map(function (l) { return l.t; })) }]);
+}
+function gameLevel(id) { return gameLevels().find(function (l) { return l.id === id; }); }
+function gameButton() {
+  const l = gameLevels(); if (!l.length) return '';
+  const got = l.reduce(function (s, x) { return s + ((S.game[x.id] || {}).stars || 0); }, 0);
+  return '<div class="section-title">Игра</div><button class="btn mode" data-act="games">Смена: электробезопасность<small>Короткие раунды, три жизни · звёзд ' + got + ' из ' + l.length * 3 + '</small></button>';
+}
+function stars(n, big) { return '<span class="stars' + (big ? ' big' : '') + '" role="img" aria-label="Звёзд: ' + n + ' из 3">' + '★'.repeat(n) + '☆'.repeat(3 - n) + '</span>'; }
+function gameTask(t) {
+  const x = { t: t, start: Date.now(), done: false, ok: false, pos: 0, sel: -1 };
+  if (t.o) x.opts = shuffle(t.o); else if (t.s) x.opts = shuffle(t.s); else x.opts = shuffle(t.p.map(function (p) { return p[1]; }));
+  return x;
+}
+// правильный вариант на текущем шаге задания
+function gameNeed(x) { return x.t.o ? x.t.o[0] : (x.t.s ? x.t.s[x.pos] : x.t.p[x.pos][1]); }
+function gameSolution(t) {
+  if (t.o) return '<b>' + esc(t.o[0]) + '</b>';
+  const li = t.s ? t.s.map(esc) : t.p.map(function (p) { return esc(p[0]) + ' — <b>' + esc(p[1]) + '</b>'; });
+  return t.s ? '<ol class="steps">' + li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' : li.join('<br>');
+}
+function gameWhy(t) { return esc(t.w) + (t.u ? ' <span class="hint">Не сверено с текстом документа, проверьте по своей инструкции.</span>' : ''); }
+// ошибка в игре отмечает карточку в колоде: она попадёт в «Зубрёжка: только ошибки»
+function gameMark(t) {
+  if (!t.n) return;
+  const d = S.decks.find(function (x) { return x.ready === 'eb-104' || norm(x.name) === norm('Электробезопасность: 104 вопроса'); });
+  const c = d && d.cards.find(function (x) { return x.q.indexOf(t.n + '. ') === 0; });
+  if (c) { c.last = 'bad'; c.miss = (c.miss || 0) + 1; }
+}
+V.games = function () {
+  return header('Смена') + '<p class="hint" style="margin:0 2px 12px">Дойдите до конца смены с тремя жизнями. Ошиблись — задание вернётся в конце. За скорость и серию без ошибок больше очков.</p><div class="list">' +
+    gameLevels().map(function (l) {
+      const r = S.game[l.id] || {};
+      return '<button class="deck-row" data-act="gameStart" data-id="' + l.id + '"><div class="deck-main"><div class="deck-name">' + esc(l.name) + '</div><div class="deck-sub">' + esc(l.sub) +
+        (r.best ? ' · рекорд ' + r.best : '') + '</div></div>' + stars(r.stars || 0) + '</button>';
+    }).join('') + '</div>';
+};
+V.game = function (v) {
+  const l = gameLevel(v.level); if (!l) { view = { name: 'home' }; return V.home(); }
+  if (v.over) {
+    const win = v.lives > 0;
+    return header(l.name, null, true) + '<div class="empty">' + (win ? stars(v.lives, true) : '<div class="empty-ico">' + BOLT.replace('<svg', '<svg fill="currentColor"') + '</div>') +
+      '<h2>' + (win ? 'Смена сдана' : 'Три ошибки, смена остановлена') + '</h2><div class="big-num">' + v.score + '</div>' +
+      '<p class="muted">' + (v.record ? 'Новый рекорд!' : 'Рекорд ' + ((S.game[l.id] || {}).best || 0)) + ' · лучшая серия ' + v.maxCombo + '</p></div>' +
+      '<button class="btn primary" data-act="gameStart" data-id="' + l.id + '">Сыграть ещё раз</button><button class="btn" data-act="back">К уровням</button>' +
+      (v.missed.length ? '<div class="section-title">Повторите</div>' + v.missed.map(function (t) {
+        return '<div class="note"><span style="color:var(--text)">' + esc(t.q) + '<br>' + gameSolution(t) + '</span><p>' + gameWhy(t) + '</p></div>';
+      }).join('') : '');
+  }
+  const x = v.cur, t = x.t, el = Math.min(BONUS_MS, (x.done ? x.end : Date.now()) - x.start);
+  let h = header(l.name, null, true) + '<div class="g-hud"><span class="lives" role="img" aria-label="Жизней: ' + v.lives + '">' +
+    [0, 1, 2].map(function (i) { return '<span class="' + (i < v.lives ? '' : 'off') + '">' + BOLT + '</span>'; }).join('') + '</span><span>' + (v.combo > 1 ? 'Серия ' + v.combo : 'Осталось ' + (v.queue.length + (x.done ? 0 : 1))) + '</span><span>' + v.score + '</span></div>' +
+    '<div class="bonus' + (x.done ? ' stop' : '') + '"><i style="animation-delay:-' + el + 'ms"></i></div>' +
+    '<div class="card ' + (x.done ? (x.ok ? 'g-win' : 'g-hit') : '') + '" style="min-height:0"><div class="card-text card-q" style="padding:0">' + esc(t.q) + '</div>';
+  if (!x.done && t.p) h += '<p class="need">' + esc(t.p[x.pos][0]) + ' — это…</p>';
+  if (!x.done && t.s) h += '<p class="need">Шаг ' + (x.pos + 1) + ' из ' + t.s.length + '</p>';
+  if (!x.done && x.pos) h += '<div class="hint">' + (t.s ? t.s.slice(0, x.pos).map(function (s, i) { return (i + 1) + '. ' + esc(s); }) : t.p.slice(0, x.pos).map(function (p) { return esc(p[0]) + ' — ' + esc(p[1]); })).join('<br>') + '</div>';
+  if (x.done) h += '<div class="verdict ' + (x.ok ? 'ok' : 'bad') + '" role="status">' + (x.ok ? 'Верно, +' + x.pts : 'Ошибка') + '</div>' + (t.o ? '' : '<div style="margin-top:10px">' + gameSolution(t) + '</div>') + '<p>' + gameWhy(t) + '</p>';
+  h += '</div>';
+  if (!x.done || t.o) h += x.opts.map(function (o, i) {
+    let cls = 'opt'; if (x.done) cls += o === t.o[0] ? ' right' : (i === x.sel ? ' wrong' : ' dim');
+    else if (!t.o && gameUsed(x, o)) return '';
+    return '<button class="' + cls + '" data-act="gamePick" data-i="' + i + '">' + esc(o) + '</button>';
+  }).join('');
+  if (x.done) h += '<div class="dock" style="margin-top:12px"><button class="btn primary" data-act="gameNext">' + (v.lives && v.queue.length ? 'Дальше' : 'Итог') + '</button></div>';
+  return h;
+};
+function gameUsed(x, o) { return (x.t.s ? x.t.s : x.t.p.map(function (p) { return p[1]; })).slice(0, x.pos).indexOf(o) >= 0; }
+
 /* ---------- действия ---------- */
 function startCram(d, ids, mode) {
   const back = view.name === 'deck' ? view : findDeckView(d);
@@ -756,6 +862,36 @@ function findDeckView(d) { let v = view; while (v) { if (v.name === 'deck' && v.
 function curDeck() { return deckById(view.deckId || view.id); }
 
 const A = {
+  games: function () { go({ name: 'games' }); },
+  gameStart: function (el) {
+    const l = gameLevel(el.dataset.id); if (!l) return;
+    if (view.name === 'game') view = view.back;
+    const q = shuffle(l.t).slice(0, l.id === 'final' ? FINAL : ROUND);
+    go({ name: 'game', level: l.id, cur: gameTask(q[0]), queue: q.slice(1), lives: LIVES, score: 0, combo: 0, maxCombo: 0, missed: [], over: false });
+  },
+  gamePick: function (el) {
+    const v = view, x = v.cur; if (v.name !== 'game' || v.over || x.done) return;
+    const i = +el.dataset.i, t = x.t;
+    if (x.opts[i] === gameNeed(x)) {
+      if (!t.o && ++x.pos < x.opts.length) { render(); return; }
+      x.ok = true; v.combo++; v.maxCombo = Math.max(v.maxCombo, v.combo);
+      const left = Math.max(0, 1 - (Date.now() - x.start) / BONUS_MS);
+      x.pts = (10 + Math.round(10 * left)) * Math.min(3, 1 + Math.floor(v.combo / 3)); v.score += x.pts;
+    } else {
+      v.combo = 0; v.lives--; v.queue.push(t); if (v.missed.indexOf(t) < 0) v.missed.push(t);
+      gameMark(t); save(); if (navigator.vibrate) navigator.vibrate(120);
+    }
+    x.sel = i; x.end = Date.now(); x.done = true; render();
+  },
+  gameNext: function () {
+    const v = view; if (v.name !== 'game' || v.over || !v.cur.done) return;
+    if (v.lives > 0 && v.queue.length) v.cur = gameTask(v.queue.shift());
+    else {
+      const old = S.game[v.level] || {}; v.over = true; v.record = v.score > (old.best || 0);
+      S.game[v.level] = { stars: Math.max(old.stars || 0, v.lives), best: Math.max(old.best || 0, v.score) }; save();
+    }
+    render(); window.scrollTo(0, 0);
+  },
   back: goBack,
   settings: function () { go({ name: 'settings' }); },
   newDeck: function () {
@@ -765,6 +901,11 @@ const A = {
   },
   sample: function () {
     const d = { id: uid(), name: 'Пример: как пользоваться', created: Date.now(), cards: SAMPLE.map(function (x) { return newCard(x[0], x[1]); }) };
+    S.decks.push(d); save(); go({ name: 'deck', id: d.id });
+  },
+  addReady: function (el) {
+    const r = readyDecks().find(function (x) { return x.id === el.dataset.id; }); if (!r) return;
+    const d = { id: uid(), name: r.deck, ready: r.id, created: Date.now(), cards: r.cards.map(toCard) };
     S.decks.push(d); save(); go({ name: 'deck', id: d.id });
   },
   openDeck: function (el) { go({ name: 'deck', id: el.dataset.id }); },
@@ -958,6 +1099,11 @@ $app.addEventListener('change', function (e) { const fn = CH[e.target.dataset.ch
 document.addEventListener('keydown', function (e) {
   if (e.target.closest && e.target.closest('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
+  if (view.name === 'game' && !view.over) {
+    if (view.cur.done) { if (k === ' ' || k === 'Enter') { e.preventDefault(); A.gameNext(); } }
+    else if (/^[1-5]$/.test(k)) { const b = document.querySelectorAll('[data-act="gamePick"]')[+k - 1]; if (b) A.gamePick(b); }
+    if (k !== 'Escape') return;
+  }
   if (view.name === 'srs' && view.cardId) {
     if (!view.shown && (k === ' ' || k === 'Enter')) { e.preventDefault(); A.show(); }
     else if (view.shown && /^[1-4]$/.test(k)) A.grade({ dataset: { g: String(+k - 1) } });
