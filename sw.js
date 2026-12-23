@@ -1,5 +1,5 @@
 // Офлайн-режим: сначала сеть (чтобы приходили обновления), без сети — копия из кэша.
-const CACHE = 'flashcards-v7';
+const CACHE = 'flashcards-v8';
 const FILES = ['./', './index.html', './decks.js', './game.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
